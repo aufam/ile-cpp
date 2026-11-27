@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-labelledby="title">
+  <title id="title">Detail batu dan rangka Cincin Aurora</title>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f8fbfd"/><stop offset="1" stop-color="#e2e9ef"/></linearGradient>
+    <linearGradient id="gold" x2="1" y2=".2"><stop stop-color="#f7df91"/><stop offset=".5" stop-color="#a77c1d"/><stop offset="1" stop-color="#f0cf66"/></linearGradient>
+  </defs>
+  <rect width="800" height="640" rx="36" fill="url(#bg)"/>
+  <ellipse cx="400" cy="474" rx="235" ry="30" fill="#72808d" opacity=".15"/>
+  <path d="M206 404c43 102 345 116 390-5" fill="none" stroke="url(#gold)" stroke-width="49" stroke-linecap="round"/>
+  <path d="M336 351 366 221 400 174 436 222 465 351" fill="none" stroke="url(#gold)" stroke-width="18" stroke-linejoin="round"/>
+  <path d="m366 221 34-46 36 47-36 102Z" fill="#eaf6ff" stroke="#91aec3" stroke-width="5"/>
+  <path d="m366 221 34 103 36-102M383 198l17 126 18-126" fill="none" stroke="#fff" stroke-width="4"/>
+  <text x="400" y="566" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#526575">DETAIL BATU · RANGKA 18K</text>
+</svg>

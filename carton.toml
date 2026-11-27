@@ -1,0 +1,9 @@
+#:schema https://raw.githubusercontent.com/aufam/carton/main/carton-schema.json
+#:tombi toml-version = "v1.1.0"
+
+[package]
+edition = 23
+name = "ile"
+
+[dependencies]
+mup = { version = "0.1.2" }

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-labelledby="title">
+  <title id="title">Gelang Purnama tampak depan</title>
+  <defs><radialGradient id="bg"><stop stop-color="#fffdf6"/><stop offset="1" stop-color="#e7edf1"/></radialGradient><linearGradient id="gold" x2="1" y2="1"><stop stop-color="#fff2bc"/><stop offset=".45" stop-color="#bd9229"/><stop offset=".72" stop-color="#f7da7f"/><stop offset="1" stop-color="#977016"/></linearGradient></defs>
+  <rect width="800" height="640" rx="36" fill="url(#bg)"/>
+  <ellipse cx="400" cy="332" rx="260" ry="146" fill="none" stroke="url(#gold)" stroke-width="27"/>
+  <g fill="#f9e6a4" stroke="#a77c1b" stroke-width="4">
+    <circle cx="180" cy="330" r="19"/><circle cx="227" cy="229" r="19"/><circle cx="330" cy="188" r="19"/>
+    <circle cx="435" cy="188" r="19"/><circle cx="538" cy="229" r="19"/><circle cx="616" cy="319" r="19"/>
+    <circle cx="557" cy="426" r="19"/><circle cx="438" cy="473" r="19"/><circle cx="326" cy="468" r="19"/><circle cx="222" cy="422" r="19"/>
+  </g>
+  <path d="M608 332v-35l24-20 28 20v35" fill="none" stroke="#9a741e" stroke-width="12" stroke-linejoin="round"/>
+  <text x="400" y="563" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#526575">ILE · GELANG PURNAMA · 18K</text>
+</svg>

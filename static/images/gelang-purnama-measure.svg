@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-labelledby="title">
+  <title id="title">Diagram ukuran Gelang Purnama</title>
+  <rect width="800" height="640" rx="36" fill="#fbfcfe"/>
+  <ellipse cx="400" cy="315" rx="245" ry="142" fill="none" stroke="#c29a2b" stroke-width="23"/>
+  <path d="M155 500h490M155 485v30M645 485v30" stroke="#2f7fb8" stroke-width="4"/>
+  <path d="m155 500 18-10v20Zm490 0-18-10v20Z" fill="#2f7fb8"/>
+  <text x="400" y="471" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#25689a">Lingkar dalam 17,5 cm</text>
+  <path d="M400 173v284" stroke="#d64550" stroke-width="3" stroke-dasharray="8 7"/>
+  <text x="400" y="565" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#526575">Berat 6,20 g · K18 · Ukuran dapat disesuaikan</text>
+</svg>

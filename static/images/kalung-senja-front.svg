@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-labelledby="title">
+  <title id="title">Kalung Senja dengan liontin bunga</title>
+  <defs>
+    <radialGradient id="bg"><stop stop-color="#fffdf8"/><stop offset="1" stop-color="#e8edf0"/></radialGradient>
+    <linearGradient id="gold" x2="1" y2="1"><stop stop-color="#fff2bc"/><stop offset=".4" stop-color="#c99f34"/><stop offset=".7" stop-color="#f5d77c"/><stop offset="1" stop-color="#977016"/></linearGradient>
+  </defs>
+  <rect width="800" height="640" rx="36" fill="url(#bg)"/>
+  <path d="M180 145c14 210 103 292 220 292s206-82 220-292" fill="none" stroke="url(#gold)" stroke-width="13"/>
+  <g transform="translate(400 415)" fill="url(#gold)" stroke="#a77d1e" stroke-width="3">
+    <ellipse cy="-50" rx="25" ry="47"/><ellipse cy="50" rx="25" ry="47"/>
+    <ellipse cx="-50" rx="47" ry="25"/><ellipse cx="50" rx="47" ry="25"/>
+    <ellipse cx="-36" cy="-36" rx="23" ry="39" transform="rotate(-45 -36 -36)"/>
+    <ellipse cx="36" cy="36" rx="23" ry="39" transform="rotate(-45 36 36)"/>
+    <ellipse cx="36" cy="-36" rx="23" ry="39" transform="rotate(45 36 -36)"/>
+    <ellipse cx="-36" cy="36" rx="23" ry="39" transform="rotate(45 -36 36)"/>
+    <circle r="17" fill="#fff1b4"/>
+  </g>
+  <text x="400" y="555" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#526575">ILE · KALUNG SENJA · 22K</text>
+</svg>

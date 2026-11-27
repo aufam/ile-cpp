@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-labelledby="title">
+  <title id="title">Detail pengunci Gelang Purnama</title>
+  <defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e6edf3"/></linearGradient><linearGradient id="gold" x2="1" y2="1"><stop stop-color="#fff2bc"/><stop offset=".45" stop-color="#bd9229"/><stop offset="1" stop-color="#977016"/></linearGradient></defs>
+  <rect width="800" height="640" rx="36" fill="url(#bg)"/>
+  <path d="M171 432c59-180 141-229 229-220s152 88 229 28" fill="none" stroke="url(#gold)" stroke-width="28" stroke-linecap="round"/>
+  <path d="M550 219h90v88h-90l-34-44Z" fill="#f5df98" stroke="#977016" stroke-width="9"/>
+  <path d="M604 224v-49c0-49 70-49 70 0v49" fill="none" stroke="#bd9229" stroke-width="13"/>
+  <circle cx="604" cy="263" r="13" fill="#a77d1e"/>
+  <text x="400" y="556" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#526575">PENGUNCI PENGAMAN · RANTAI 18K</text>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-labelledby="title">
+  <title id="title">Cincin Aurora, tampak depan</title>
+  <defs>
+    <radialGradient id="bg"><stop stop-color="#fffdf7"/><stop offset="1" stop-color="#e9edf1"/></radialGradient>
+    <linearGradient id="gold" x2="1" y2="1"><stop stop-color="#fff3bf"/><stop offset=".35" stop-color="#c29a2b"/><stop offset=".65" stop-color="#f5d879"/><stop offset="1" stop-color="#9b7115"/></linearGradient>
+    <radialGradient id="stone"><stop stop-color="#fff"/><stop offset=".55" stop-color="#d9efff"/><stop offset="1" stop-color="#82acd0"/></radialGradient>
+  </defs>
+  <rect width="800" height="640" rx="36" fill="url(#bg)"/>
+  <ellipse cx="400" cy="470" rx="225" ry="34" fill="#82909b" opacity=".16"/>
+  <ellipse cx="400" cy="370" rx="177" ry="115" fill="none" stroke="url(#gold)" stroke-width="46"/>
+  <path d="M334 278 365 208 400 169 435 208 466 278 400 310Z" fill="url(#stone)" stroke="#afbec8" stroke-width="5"/>
+  <path d="M365 208 400 310 435 208M334 278h132M365 208h70" fill="none" stroke="#fff" stroke-width="4" opacity=".8"/>
+  <circle cx="400" cy="168" r="23" fill="url(#stone)" stroke="#b6c5d1" stroke-width="4"/>
+  <text x="400" y="570" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#526575">ILE · CINCIN AURORA</text>
+</svg>

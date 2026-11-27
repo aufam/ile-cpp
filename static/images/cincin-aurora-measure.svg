@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-labelledby="title">
+  <title id="title">Diagram ukuran Cincin Aurora</title>
+  <rect width="800" height="640" rx="36" fill="#fbfcfe"/>
+  <path d="M180 160h440M180 145v30M620 145v30" stroke="#2f7fb8" stroke-width="4"/>
+  <path d="m180 160 18-10v20Zm440 0-18-10v20Z" fill="#2f7fb8"/>
+  <text x="400" y="137" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#25689a">Diameter dalam 17,3 mm</text>
+  <ellipse cx="400" cy="360" rx="220" ry="140" fill="none" stroke="#c29a2b" stroke-width="30"/>
+  <ellipse cx="400" cy="360" rx="184" ry="104" fill="#fff" stroke="#dfe8f0" stroke-width="3"/>
+  <path d="M400 220v280M388 220h24M388 500h24" stroke="#d64550" stroke-width="3" stroke-dasharray="8 7"/>
+  <text x="400" y="548" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#526575">Ukuran cincin · Berat 3,82 g · K18</text>
+</svg>

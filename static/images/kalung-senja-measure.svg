@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-labelledby="title">
+  <title id="title">Diagram ukuran Kalung Senja</title>
+  <rect width="800" height="640" rx="36" fill="#fbfcfe"/>
+  <path d="M225 132c7 178 77 268 175 268s168-90 175-268" fill="none" stroke="#c29a2b" stroke-width="13"/>
+  <g transform="translate(400 400)" fill="#f3e5c0" stroke="#a97f1d" stroke-width="3"><circle r="40"/><circle cy="-42" r="21"/><circle cy="42" r="21"/><circle cx="-42" r="21"/><circle cx="42" r="21"/></g>
+  <path d="M180 132h440M180 117v30M620 117v30" stroke="#2f7fb8" stroke-width="4"/>
+  <path d="m180 132 18-10v20Zm440 0-18-10v20Z" fill="#2f7fb8"/>
+  <text x="400" y="103" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#25689a">Panjang rantai 42 cm</text>
+  <text x="400" y="550" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#526575">Liontin 2,4 cm · Berat 5,14 g · K22</text>
+</svg>

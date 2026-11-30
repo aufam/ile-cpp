@@ -1,7 +1,10 @@
-#include <mup/html.h>
-#include <string>
+module;
 
-std::string Index(std::string content) {
+#include <mup/html.h>
+
+module ile.templates;
+
+std::string templates::Index(std::string content) {
     using namespace mup::html;
 
     return html<(lang = "id")>(

@@ -8,18 +8,9 @@ name = "ile"
 [[bin]]
 name = "main"
 path = "src/main.cpp"
-required-features = ["fmt", "brb", "templates"]
-
-[[bin]]
-name = "demo"
-path = "src/demo/main.cpp"
-required-features = ["demo"]
 
 [dependencies]
-cpx = { version = "0.2.0" }
-fmt = { version = "12.1.0", optional = true }
-mup = { version = "0.1.3", optional = true }
-brb = { path = "/Users/macbook/brb", features = ["static_files"], optional = true }
-demo = { src = ["src/demo/*.cpp"], features = ["mup"], optional = true }
-templates = { src = ["src/templates/*.cpp"], features = ["mup"], optional = true }
-
+boost = { version = "1.92.0", features = ["url"] }
+brb = { path = "/home/aufa/brb", features = ["static_files"]  }
+cpx = { version = "0.2.0", features = ["fmt", "sqlite", "yyjson"] }
+mup = { version = "0.1.3" }

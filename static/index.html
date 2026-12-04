@@ -13,9 +13,9 @@ ILE — I Love Emas
 <script defer src="hx-ws.min.js"></script>
 </head>
 <body>
-<div id="app-shell" class="app-shell" data-role="Branch Staff" hx-ws:connect="ws/branch/bandung-dago">
+<div id="app-shell" class="app-shell" data-role="Branch Staff" hx-ws:connect="ws/branch/101">
 <aside class="shell-side">
-<a class="shell-brand" href="?view=dashboard">
+<a class="shell-brand" href="dashboard" hx-get="dashboard" hx-target="#app-shell" hx-swap="outerHTML">
 <img src="favicon.png" alt="ILE — I Love Emas">
 <span>
 <b>
@@ -31,7 +31,7 @@ OPERASIONAL CABANG
 CABANG AKTIF
 </span>
 <strong>
-Bandung • Dago
+Bandung — Dago
 </strong>
 <span class="branch-chevron">
 ⌄
@@ -41,90 +41,72 @@ Bandung • Dago
 <p class="nav-section-label">
 MENU UTAMA
 </p>
-<a class="nav-item active" href="demo/dashboard" hx-get="demo/dashboard" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/dashboard" aria-current="page" aria-label="Ringkasan">
+<a class="nav-item active" href="dashboard" hx-get="dashboard" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="dashboard" aria-current="page">
 <span class="nav-icon">
 ◈
 </span>
 <span class="nav-label-long">
 Ringkasan
 </span>
-</a>
-<a class="nav-item" href="demo/transactions" hx-get="demo/transactions" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/transactions" aria-current="false" aria-label="Transaksi">
+</a><a class="nav-item " href="transactions" hx-get="transactions" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="transactions" aria-current="false">
 <span class="nav-icon">
 ◆
 </span>
 <span class="nav-label-long">
 Transaksi
 </span>
-</a>
-<a class="nav-item" href="demo/queue" hx-get="demo/queue" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/queue" aria-current="false" aria-label="Antrian Transaksi">
+</a><a class="nav-item " href="queue" hx-get="queue" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="queue" aria-current="false">
 <span class="nav-icon">
 ≋
 </span>
 <span class="nav-label-long">
 Antrian Transaksi
 </span>
-</a>
-<p class="nav-section-label nav-section-spaced">
+</a><p class="nav-section-label nav-section-spaced">
 TIM & OPERASIONAL
-</p>
-<a class="nav-item" href="demo/attendance" hx-get="demo/attendance" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/attendance" aria-current="false" aria-label="Absensi">
+</p><a class="nav-item " href="attendance" hx-get="attendance" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="attendance" aria-current="false">
 <span class="nav-icon">
 ◷
 </span>
 <span class="nav-label-long">
 Absensi
 </span>
-</a>
-<a class="nav-item" href="demo/attendance/calendar" hx-get="demo/attendance/calendar" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/attendance/calendar" aria-current="false" aria-label="Kalender Absensi">
+</a><a class="nav-item " href="attendance/calendar" hx-get="attendance/calendar" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="attendance/calendar" aria-current="false">
 <span class="nav-icon">
 ▦
 </span>
 <span class="nav-label-long">
 Kalender Absensi
 </span>
-</a>
-<a class="nav-item" href="demo/attendance/face" hx-get="demo/attendance/face" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/attendance/face" aria-current="false" aria-label="Absensi Wajah">
-<span class="nav-icon">
-◎
-</span>
-<span class="nav-label-long">
-Absensi Wajah
-</span>
-</a>
-<a class="nav-item" href="demo/performance" hx-get="demo/performance" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/performance" aria-current="false" aria-label="Kinerja">
+</a><a class="nav-item " href="performance" hx-get="performance" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="performance" aria-current="false">
 <span class="nav-icon">
 ↗
 </span>
 <span class="nav-label-long">
 Kinerja
 </span>
-</a>
-<a class="nav-item" href="demo/employees" hx-get="demo/employees" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/employees" aria-current="false" aria-label="Karyawan">
+</a><a class="nav-item " href="employees" hx-get="employees" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="employees" aria-current="false">
 <span class="nav-icon">
 ♙
 </span>
 <span class="nav-label-long">
 Karyawan
 </span>
-</a>
-<a class="nav-item" href="demo/branches" hx-get="demo/branches" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/branches" aria-current="false" aria-label="Cabang">
-<span class="nav-icon">
-⌂
-</span>
-<span class="nav-label-long">
-Cabang
-</span>
-</a>
-<a class="nav-item" href="demo/prices" hx-get="demo/prices" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/prices" aria-current="false" aria-label="Harga Produk">
+</a><a class="nav-item " href="prices" hx-get="prices" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="prices" aria-current="false">
 <span class="nav-icon">
 ◈
 </span>
 <span class="nav-label-long">
 Harga Produk
 </span>
-</a>
-<a class="nav-item" href="demo/presentation" hx-get="demo/presentation" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/presentation" aria-current="false" aria-label="Presentasi Produk">
+</a><a class="nav-item " href="notifications" hx-get="notifications" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="notifications" aria-current="false">
+<span class="nav-icon">
+♧
+</span>
+<span class="nav-label-long">
+Notifikasi
+</span>
+</a><a class="nav-item " href="presentation" hx-get="presentation" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="presentation" aria-current="false">
 <span class="nav-icon">
 ◇
 </span>
@@ -132,39 +114,31 @@ Harga Produk
 Presentasi Produk
 </span>
 </a>
-<a class="nav-item" href="demo/notifications" hx-get="demo/notifications" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/notifications" aria-current="false" aria-label="Notifikasi">
-<span class="nav-icon">
-♧
-</span>
-<span class="nav-label-long">
-Notifikasi
-</span>
-</a>
 <div class="nav-gap"></div>
-<div class="sidebar-live">
+<div class="sidebar-live role-branch-only">
 <span class="live-pulse"></span>
 <span>
 <strong>
-Pola sinkronisasi demo
+Sinkronisasi cabang
 </strong>
 <small>
-Pratinjau lintas perangkat
+Pola WebSocket demo
 </small>
 </span>
 </div>
 <div class="shell-user">
-<span id="active-user-avatar" class="avatar">
+<span class="avatar">
 RA
 </span>
 <span class="who">
-<b id="active-user-name">
+<b>
 Rani Amelia
 </b>
-<span id="active-user-role">
+<span>
 Branch Staff
 </span>
 </span>
-<button class="user-menu" type="button" hx-post="demo/auth/logout" hx-target="body" hx-swap="innerHTML" aria-label="Keluar dari akun demo">
+<button class="user-menu" type="button" hx-post="logout" hx-target="body" hx-swap="innerHTML" aria-label="Keluar">
 ⋯
 </button>
 </div>
@@ -180,31 +154,28 @@ ILE / Operasional
 Ringkasan
 </h1>
 <p class="sub">
-Pantau aktivitas dan performa cabang dalam satu tempat
+Pantau aktivitas dan performa cabang
 </p>
 </div>
 <div class="spacer"></div>
 <div class="topbar-branch">
 <span class="branch-avatar">
-BDG
+101
 </span>
 <span>
-<strong id="active-branch-name">
+<strong>
 Bandung — Dago
 </strong>
 <small>
-Senin, 27 November 2026
+Cabang aktif
 </small>
 </span>
-<span class="branch-chevron">
-⌄
-</span>
 </div>
-<form class="demo-identity" hx-get="demo/session" hx-target="#app-shell" hx-swap="outerHTML" hx-trigger="change">
-<label for="demo-user-switcher">
+<form class="demo-identity" hx-get="session" hx-target="#app-shell" hx-swap="outerHTML" hx-trigger="change">
+<label for="demo-role">
 AKUN DEMO
 </label>
-<select id="demo-user-switcher" class="select" name="userId" aria-label="Pilih akun demo">
+<select id="demo-role" class="select" name="user_id">
 <option value="EMP-018" selected>
 Rani · Branch Staff
 </option>
@@ -216,23 +187,12 @@ Mira · Management
 </option>
 </select>
 </form>
-<button id="management-refresh" class="btn secondary sm role-management-only" type="button" hx-get="demo/refresh" hx-target="#page-content" hx-swap="innerHTML" aria-label="Refresh data">
-↻ Refresh
-</button>
-<span id="realtime-indicator" class="pill live role-branch-only">
+<span class="pill live">
 <span class="dot"></span>
 Demo live
 </span>
-<button class="icon-button" type="button" aria-label="Buka notifikasi" hx-get="demo/notifications/panel" hx-target="#notification-panel" hx-swap="outerHTML">
-<span>
+<button class="icon-button" type="button" aria-label="Buka notifikasi" hx-get="notifications/panel" hx-target="#notification-panel" hx-swap="outerHTML">
 ♧
-</span>
-<span id="notification-count" class="notification-count">
-3
-</span>
-</button>
-<button id="header-user-avatar" class="header-avatar logout-button" type="button" hx-post="demo/auth/logout" hx-target="body" hx-swap="innerHTML" aria-label="Keluar dari akun demo">
-RA
 </button>
 </header>
 <main id="page-content" class="page" tabindex="-1">
@@ -240,16 +200,16 @@ RA
 <div class="page-title-row">
 <div>
 <span class="eyebrow">
-SENIN, 27 NOVEMBER 2026
+SENIN, 30 NOVEMBER 2026
 </span>
 <h2 class="page-heading">
-Selamat pagi, Rani 👋
+Selamat pagi, Rani Amelia 👋
 </h2>
 <p class="page-lead">
-Berikut ringkasan operasional cabang Dago hari ini.
+Berikut ringkasan operasional Bandung — Dago hari ini.
 </p>
 </div>
-<a class="btn primary" href="demo/transactions/new" hx-get="demo/transactions/new" hx-target="#app-shell" hx-swap="outerHTML">
+<a class="btn primary" href="transactions/new" hx-get="transactions/new" hx-target="#app-shell" hx-swap="outerHTML">
 <span>
 ＋
 </span>
@@ -262,10 +222,10 @@ Transaksi Baru
 </span>
 <div>
 <strong>
-Pola sinkronisasi real-time
+Kesiapan sinkronisasi HTMX
 </strong>
 <p>
-Antarmuka siap menerima pembaruan lintas perangkat saat backend terhubung. Data ini adalah mock.
+Pembaruan lintas perangkat akan tampil setelah koneksi backend cabang diaktifkan.
 </p>
 </div>
 <span class="pill live">
@@ -274,23 +234,23 @@ Demo
 </span>
 </div>
 <div class="grid stats-4 dashboard-stats">
-<article class="stat-card " aria-label="Transaksi hari ini: 5">
+<article class="stat-card " id="successful-transactions" aria-label="Transaksi berhasil: 2">
 <div class="stat-topline">
 <span class="k">
-Transaksi hari ini
+Transaksi berhasil
 </span>
 <span class="stat-icon">
 ◆
 </span>
 </div>
 <strong class="v num">
-5
+2
 </strong>
 <span class="trend">
-Transaksi saya
+Dalam cabang penugasan
 </span>
 </article>
-<article class="stat-card gold" aria-label="Nilai transaksi: Rp 31,6 jt">
+<article class="stat-card gold" id="successful-transaction-value" aria-label="Nilai transaksi: Rp 10.065.000">
 <div class="stat-topline">
 <span class="k">
 Nilai transaksi
@@ -300,13 +260,13 @@ Nilai transaksi
 </span>
 </div>
 <strong class="v num">
-Rp 31,6 jt
+Rp 10.065.000
 </strong>
 <span class="trend">
-Nilai katalog demo hari ini
+Total nilai transaksi berhasil
 </span>
 </article>
-<article class="stat-card " aria-label="Menunggu proses: 01">
+<article class="stat-card " id="pending-transactions" aria-label="Menunggu proses: 0">
 <div class="stat-topline">
 <span class="k">
 Menunggu proses
@@ -316,13 +276,13 @@ Menunggu proses
 </span>
 </div>
 <strong class="v num">
-01
+0
 </strong>
 <span class="trend">
 Perlu ditindaklanjuti
 </span>
 </article>
-<article class="stat-card " aria-label="Kehadiran: 100%">
+<article class="stat-card " id="staff-attendance" aria-label="Kehadiran: 100%">
 <div class="stat-topline">
 <span class="k">
 Kehadiran
@@ -335,7 +295,7 @@ Kehadiran
 100%
 </strong>
 <span class="trend">
-Rekap kehadiran demo
+Rekap sesuai cakupan peran
 </span>
 </article>
 </div>
@@ -344,85 +304,58 @@ Rekap kehadiran demo
 <header class="card-head">
 <div>
 <h3>
-Aktivitas transaksi
+Transaksi per item
 </h3>
 <p class="muted">
-Pergerakan transaksi cabang hari ini
+Item yang muncul dalam transaksi sesuai cakupan akun
 </p>
 </div>
 <span class="spacer"></span>
-<a href="demo/transactions" hx-get="demo/transactions" hx-target="#app-shell" hx-swap="outerHTML">
+<a href="transactions" hx-get="transactions" hx-target="#app-shell" hx-swap="outerHTML">
 Lihat semua →
 </a>
 </header>
 <div class="card-body">
 <div class="mini-chart-head">
 <strong class="chart-total">
-Rp 184.650.000
+Rp 10.065.000
 </strong>
-<span class="badge green">
-↑ 12,4%
+<span class="badge blue">
+↑ 8,4% dibanding kemarin
 </span>
 </div>
-<div class="chart-bars" aria-label="Grafik transaksi per jam">
-<div class="chart-col">
-<span class="chart-bar h32"></span>
-<small>
-09
+<div class="chart-bars item-chart-bars" aria-label="Jumlah transaksi per item">
+<div class="chart-col item-chart-col">
+<strong class="chart-item-count">
+1
+</strong>
+<span class="chart-bar chart-h100 gold-bar"></span>
+<small class="chart-item-label">
+Kalung Senj…
 </small>
-</div>
-<div class="chart-col">
-<span class="chart-bar h46"></span>
-<small>
-10
+</div><div class="chart-col item-chart-col">
+<strong class="chart-item-count">
+1
+</strong>
+<span class="chart-bar chart-h100"></span>
+<small class="chart-item-label">
+Cincin Auro…
 </small>
-</div>
-<div class="chart-col">
-<span class="chart-bar gold-bar h68"></span>
-<small>
-11
+</div><div class="chart-col item-chart-col">
+<strong class="chart-item-count">
+1
+</strong>
+<span class="chart-bar chart-h100"></span>
+<small class="chart-item-label">
+Emas batang…
 </small>
-</div>
-<div class="chart-col">
-<span class="chart-bar h55"></span>
-<small>
-12
-</small>
-</div>
-<div class="chart-col">
-<span class="chart-bar h82"></span>
-<small>
-13
-</small>
-</div>
-<div class="chart-col">
-<span class="chart-bar h62"></span>
-<small>
-14
-</small>
-</div>
-<div class="chart-col">
-<span class="chart-bar gold-bar h92"></span>
-<small>
-15
-</small>
-</div>
-<div class="chart-col">
-<span class="chart-bar h48"></span>
-<small>
-16
-</small>
-</div>
-<div class="chart-col">
-<span class="chart-bar h72"></span>
-<small>
-17
-</small>
-</div>
-<div class="chart-col">
-<span class="chart-bar h40"></span>
-<small>
-18
+</div><div class="chart-col item-chart-col">
+<strong class="chart-item-count">
+1
+</strong>
+<span class="chart-bar chart-h100"></span>
+<small class="chart-item-label">
+Gelang Purn…
 </small>
 </div>
 </div>
@@ -433,7 +366,7 @@ Rp 184.650.000
 </span>
 <span>
 <i class="legend-gold"></i>
- Nilai penjualan emas
+ Item paling sering
 </span>
 </div>
 </div>
@@ -445,29 +378,32 @@ Rp 184.650.000
 Kehadiran tim
 </h3>
 <p class="muted">
-Lokasi check-in tercatat hari ini
+Check-in dari data absensi dalam cakupan akun
 </p>
 </div>
 <span class="spacer"></span>
-<a href="demo/attendance" hx-get="demo/attendance" hx-target="#app-shell" hx-swap="outerHTML">
+<a href="attendance" hx-get="attendance" hx-target="#app-shell" hx-swap="outerHTML">
 Detail
 </a>
 </header>
 <div class="card-body">
-<div class="attendance-map">
-<span class="map-road road-one"></span>
-<span class="map-road road-two"></span>
-<span class="map-road road-three"></span>
-<span class="map-park">
-TAMAN CIKAPAYANG
+<div class="attendance-map coordinate-map" aria-label="Peta koordinat check-in">
+<img class="map-tile-base" src="images/map-bandung-network.png" alt="Peta jalan Bandung dari OpenStreetMap" loading="lazy">
+<span class="map-axis-label axis-north">
+-6.885700
 </span>
-<span class="map-pin pin-one" title="Nadia Putri · 08:42" data-id="EMP-024">
-●
+<span class="map-axis-label axis-south">
+-6.893700
 </span>
-<span class="map-pin pin-two" title="Dimas Saputra · 08:51" data-id="EMP-031">
-●
+<span class="map-axis-label axis-west">
+107.609100
 </span>
-<span class="map-pin pin-three" title="Rani Amelia · 08:57" data-id="EMP-018">
+<span class="map-axis-label axis-east">
+107.617100
+</span>
+<span class="branch-coordinate-marker" style="left:59.862519%;top:38.604956%;" title="Bandung — Dago · cabang">
+◆
+</span><span class="map-pin real-coordinate-pin " style="left:59.862519%;top:38.604956%;" title="Rani Amelia · 08:57 · -6.889700, 107.613100">
 ●
 </span>
 <div class="map-caption">
@@ -476,10 +412,10 @@ TAMAN CIKAPAYANG
 </span>
 <span>
 <strong>
-Cabang Dago
+Bandung — Dago
 </strong>
 <small>
-Lokasi demo · 11 check-in
+1 check-in dalam cakupan · © OpenStreetMap contributors
 </small>
 </span>
 </div>
@@ -491,7 +427,7 @@ Lokasi demo · 11 check-in
 </span>
 <span>
 <i class="legend-dot amber-dot"></i>
- Terlambat
+ Check-in setelah jadwal
 </span>
 </div>
 </div>
@@ -504,7 +440,7 @@ Lokasi demo · 11 check-in
 Transaksi terbaru
 </h3>
 <span class="spacer"></span>
-<a href="demo/transactions" hx-get="demo/transactions" hx-target="#app-shell" hx-swap="outerHTML">
+<a href="transactions" hx-get="transactions" hx-target="#app-shell" hx-swap="outerHTML">
 Semua transaksi →
 </a>
 </header>
@@ -516,7 +452,7 @@ Semua transaksi →
 ID / Pelanggan
 </th>
 <th>
-Jenis
+Jenis / Item
 </th>
 <th>
 Nilai
@@ -527,7 +463,7 @@ Status
 </tr>
 </thead>
 <tbody>
-<tr class="click" hx-get="demo/transactions/TRX-2026-0842" hx-target="#modal-container" hx-swap="innerHTML">
+<tr class="click" hx-get="transactions/TRX-2026-0842" hx-target="#modal-container" hx-swap="innerHTML">
 <td>
 <strong>
 TRX-2026-0842
@@ -537,7 +473,12 @@ Siti Nurhaliza
 </small>
 </td>
 <td>
-Jual emas
+<strong>
+Beli emas
+</strong>
+<small class="table-sub">
+Cincin Aurora · 3,82 g
+</small>
 </td>
 <td class="num">
 Rp 8.450.000
@@ -548,8 +489,7 @@ Rp 8.450.000
 Menunggu
 </span>
 </td>
-</tr>
-<tr class="click" hx-get="demo/transactions/TRX-2026-0841" hx-target="#modal-container" hx-swap="innerHTML">
+</tr><tr class="click" hx-get="transactions/TRX-2026-0841" hx-target="#modal-container" hx-swap="innerHTML">
 <td>
 <strong>
 TRX-2026-0841
@@ -559,7 +499,12 @@ Fajar Maulana
 </small>
 </td>
 <td>
-Buyback
+<strong>
+Beli emas
+</strong>
+<small class="table-sub">
+Kalung Senja · 5,14 g
+</small>
 </td>
 <td class="num">
 Rp 12.200.000
@@ -570,8 +515,7 @@ Rp 12.200.000
 Selesai
 </span>
 </td>
-</tr>
-<tr class="click" hx-get="demo/transactions/TRX-2026-0840" hx-target="#modal-container" hx-swap="innerHTML">
+</tr><tr class="click" hx-get="transactions/TRX-2026-0840" hx-target="#modal-container" hx-swap="innerHTML">
 <td>
 <strong>
 TRX-2026-0840
@@ -581,15 +525,46 @@ Maya Puspita
 </small>
 </td>
 <td>
-Emas batangan
+<strong>
+Jual emas
+</strong>
+<small class="table-sub">
+Emas batangan UBS · 5 g
+</small>
 </td>
 <td class="num">
 Rp 5.775.000
 </td>
 <td>
-<span class="badge blue">
+<span class="badge green">
 <span class="dot"></span>
-Diproses
+Selesai
+</span>
+</td>
+</tr><tr class="click" hx-get="transactions/TRX-2026-0839" hx-target="#modal-container" hx-swap="innerHTML">
+<td>
+<strong>
+TRX-2026-0839
+</strong>
+<small class="table-sub">
+Agus Setiawan
+</small>
+</td>
+<td>
+<strong>
+Jual emas
+</strong>
+<small class="table-sub">
+Gelang Purnama · 1,81 g
+</small>
+</td>
+<td class="num">
+Rp 4.290.000
+</td>
+<td>
+<span class="badge green">
+<span class="dot"></span>
+Selesai
 </span>
 </td>
 </tr>
@@ -603,45 +578,13 @@ Diproses
 Ringkasan tim
 </h3>
 <span class="spacer"></span>
-<a href="demo/performance" hx-get="demo/performance" hx-target="#app-shell" hx-swap="outerHTML">
+<a href="performance" hx-get="performance" hx-target="#app-shell" hx-swap="outerHTML">
 Lihat kinerja →
 </a>
 </header>
 <div class="card-body team-summary">
-<div class="team-row" data-id="EMP-024">
+<div class="team-row" data-id="18">
 <span class="avatar avatar-small">
-NP
-</span>
-<div>
-<strong>
-Nadia Putri
-</strong>
-<small>
-Branch Staff · 8 transaksi
-</small>
-</div>
-<span class="team-value">
-Rp 42,8 jt
-</span>
-</div>
-<div class="team-row" data-id="EMP-031">
-<span class="avatar avatar-small avatar-blue">
-DS
-</span>
-<div>
-<strong>
-Dimas Saputra
-</strong>
-<small>
-Branch Staff · 6 transaksi
-</small>
-</div>
-<span class="team-value">
-Rp 38,2 jt
-</span>
-</div>
-<div class="team-row" data-id="EMP-018">
-<span class="avatar avatar-small avatar-violet">
 RA
 </span>
 <div>
@@ -649,11 +592,11 @@ RA
 Rani Amelia
 </strong>
 <small>
-Branch Staff · 5 transaksi
+Branch Staff · 2 transaksi
 </small>
 </div>
 <span class="team-value">
-Rp 31,6 jt
+Rp 10.065.000
 </span>
 </div>
 <div class="alert-inline">
@@ -661,11 +604,11 @@ Rp 31,6 jt
 ✦
 </span>
 <p>
-<span class="badge amber">
+<span class="badge green">
 <span class="dot"></span>
-Pengingat
+Semua tertangani
 </span>
- 1 transaksi perlu verifikasi sebelum tutup buku.
+ 0 transaksi menunggu proses dalam cakupan ini.
 </p>
 </div>
 </div>
@@ -673,15 +616,15 @@ Pengingat
 </div>
 <div class="activity-footer">
 <span class="live-pulse"></span>
-Contoh pembaruan lintas perangkat · belum terhubung ke server
-<a href="demo/notifications" hx-get="demo/notifications" hx-target="#app-shell" hx-swap="outerHTML">
+Pola pembaruan transaksi dan absensi menggunakan HTMX/WebSocket relatif
+<a href="notifications" hx-get="notifications" hx-target="#app-shell" hx-swap="outerHTML">
 Pusat notifikasi
 </a>
 </div>
 </div>
 </main>
 <nav class="mobile-nav" aria-label="Navigasi mobile">
-<a class="nav-item active" href="demo/dashboard" hx-get="demo/dashboard" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/dashboard" aria-current="page" aria-label="Ringkasan">
+<a class="nav-item active" href="dashboard" hx-get="dashboard" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="dashboard" aria-current="page">
 <span class="nav-icon">
 ◈
 </span>
@@ -689,7 +632,7 @@ Pusat notifikasi
 Ringkasan
 </span>
 </a>
-<a class="nav-item" href="demo/transactions" hx-get="demo/transactions" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/transactions" aria-current="false" aria-label="Transaksi">
+<a class="nav-item " href="transactions" hx-get="transactions" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="transactions" aria-current="false">
 <span class="nav-icon">
 ◆
 </span>
@@ -697,7 +640,7 @@ Ringkasan
 Transaksi
 </span>
 </a>
-<a class="nav-item" href="demo/attendance" hx-get="demo/attendance" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/attendance" aria-current="false" aria-label="Absensi">
+<a class="nav-item " href="attendance" hx-get="attendance" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="attendance" aria-current="false">
 <span class="nav-icon">
 ◷
 </span>
@@ -705,7 +648,7 @@ Transaksi
 Absensi
 </span>
 </a>
-<a class="nav-item" href="demo/performance" hx-get="demo/performance" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/performance" aria-current="false" aria-label="Kinerja">
+<a class="nav-item " href="performance" hx-get="performance" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="performance" aria-current="false">
 <span class="nav-icon">
 ↗
 </span>
@@ -713,7 +656,7 @@ Absensi
 Kinerja
 </span>
 </a>
-<a class="nav-item" href="demo/employees" hx-get="demo/employees" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="demo/employees" aria-current="false" aria-label="Lainnya">
+<a class="nav-item " href="employees" hx-get="employees" hx-target="#app-shell" hx-swap="outerHTML" hx-push-url="employees" aria-current="false">
 <span class="nav-icon">
 •••
 </span>
@@ -723,111 +666,8 @@ Lainnya
 </a>
 </nav>
 </div>
-<aside id="notification-panel" class="notification-panel" hidden aria-label="Notifikasi">
-<div class="notification-panel-head">
-<div>
-<h3>
-Notifikasi
-</h3>
-<span class="badge blue">
-3 baru
-</span>
-</div>
-<button class="icon-button" type="button" aria-label="Tutup notifikasi" hx-get="demo/notifications/closed" hx-target="#notification-panel" hx-swap="outerHTML">
-×
-</button>
-</div>
-<div class="notification-item unread">
-<span class="notice-icon blue">
-◆
-</span>
-<div>
-<strong>
-Transaksi menunggu verifikasi
-</strong>
-<p>
-TRX-2026-0842 · Rp 8.450.000
-</p>
-<small>
-2 menit lalu · Dago
-</small>
-</div>
-<span class="badge blue">
-<span class="dot"></span>
-Baru
-</span>
-</div>
-<div class="notification-item unread">
-<span class="notice-icon green">
-◷
-</span>
-<div>
-<strong>
-Check-in berhasil
-</strong>
-<p>
-Nadia Putri hadir di cabang Dago.
-</p>
-<small>
-18 menit lalu
-</small>
-</div>
-<span class="badge green">
-<span class="dot"></span>
-Absensi
-</span>
-</div>
-<div class="notification-item">
-<span class="notice-icon amber">
-≋
-</span>
-<div>
-<strong>
-Antrian baru
-</strong>
-<p>
-Pelanggan Asep Hidayat · Jual emas
-</p>
-<small>
-31 menit lalu
-</small>
-</div>
-<span class="badge amber">
-<span class="dot"></span>
-Antrian
-</span>
-</div>
-<a class="notification-all" href="demo/notifications" hx-get="demo/notifications" hx-target="#app-shell" hx-swap="outerHTML">
-Lihat semua notifikasi →
-</a>
-</aside>
-<div id="modal-container" aria-live="polite">
-<div class="modal-overlay" hidden>
-<section class="modal" role="dialog">
-<header class="modal-head">
-<h3>
-Konfirmasi tindakan
-</h3>
-<button class="icon-button" type="button" aria-label="Tutup dialog" hx-get="demo/modal/closed" hx-target="#modal-container" hx-swap="innerHTML">
-×
-</button>
-</header>
-<div class="modal-body">
-<p class="body-copy">
-Pastikan detail sudah benar sebelum melanjutkan.
-</p>
-</div>
-<footer class="modal-foot">
-<button class="btn ghost" type="button" hx-get="demo/modal/closed" hx-target="#modal-container" hx-swap="innerHTML">
-Kembali
-</button>
-<button class="btn primary" type="button" hx-post="demo/confirmation/confirm" hx-target="#modal-container" hx-swap="innerHTML">
-Konfirmasi
-</button>
-</footer>
-</section>
-</div>
-</div>
+<div id="notification-panel" class="notification-panel" hidden></div>
+<div id="modal-container" aria-live="polite"></div>
 <div id="toast-host" class="toast-host" aria-live="polite"></div>
 </div>
 </body>

@@ -112,6 +112,7 @@ export struct Transaction {
     long long                    branch_id;
     long long                    employee_id;
     long long                    customer_id;
+    std::string                  customer_name;
     TransactionType              type;
     TransactionStatus            status;
     std::string                  transaction_number;
@@ -135,6 +136,7 @@ export enum class AttendanceType : long long { CheckIn, CheckOut };
 export struct Attendance {
     long long      id;
     AttendanceType type;
+    long long      employee_id;
     std::string    date;
     std::string    time;
     double         latitude;
@@ -156,19 +158,6 @@ export struct Stats {
 
     std::vector<Transaction> transactions; // newest first
     std::vector<Attendance>  attendances;
-};
-
-
-/*
- * HR
- */
-
-export enum class RaiseRequestStatus : long long { Pending, ApprovedByManager, Approved, Rejected, Cancelled };
-
-export struct RaiseRequest {
-    long long          id;
-    long long          employee_id;
-    RaiseRequestStatus status;
-    long long          value;
-    std::string        note;
+    std::vector<Employee>    employees;
+    std::vector<Branch>      branches;
 };

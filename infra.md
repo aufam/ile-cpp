@@ -8,6 +8,7 @@ This document describes a production-ready persistence and workflow design for t
 - `static/hx-ws.min.js` is the HTMX WebSocket extension. It reads `hx-ws:connect`, `hx-ws:send`, `hx-target`, and `hx-swap`; opens a WebSocket, queues outbound form messages while connecting, swaps incoming HTML, and retries eligible close codes with backoff. The renderers use relative values such as `ws/branch/bandung-dago`. Branch Staff and Branch Leader shells include a connection point; Management shells omit it and expose refresh instead.
 - `static/favicon.png` is the ILE brand mark used by the shell, login, and shared presentation.
 - `static/images/*.svg` are local jewelry presentation assets. Each item has a product photo, detail view, and measurement/reference image. `PresentationGallery()` is shared by the employee and public presentation renderers so both destinations use the same relative asset paths.
+- `static/images/map-bandung-network.png` is a local 3×3 OpenStreetMap tile mosaic at zoom 13. `Dashboard()` overlays check-in and branch coordinates from its `Stats` / `Branch` inputs and displays visible OpenStreetMap attribution. The browser does not request map tiles at runtime.
 - `static/styles.css` is the existing application stylesheet and primary visual system. `static/index.html` is generated from `carton run > static/index.html`.
 
 These assets are presentation dependencies only. HTMX and the WebSocket extension do not implement server authorization, database persistence, employee login, or actual cross-device synchronization.

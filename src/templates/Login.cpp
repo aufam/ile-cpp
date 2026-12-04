@@ -20,7 +20,7 @@ std::string templates::Login() {
 
         p<(class_ = "login-subtitle")>("Gunakan identitas karyawan untuk melanjutkan."),
 
-        div_<(id = "login-error", class_ = "form-error", hidden)>("Nama/ID atau password tidak cocok."),
+        LoginError(""),
 
         form<(id = "login-form", class_ = "login-form", hx_post = "login")>(
             div_<(class_ = "field")>(
@@ -60,4 +60,13 @@ std::string templates::Login() {
             "Akun demo: EMP-018, EMP-001, atau EMP-100 · Password: ile-demo", // TODO
         }
     ));
+}
+
+std::string templates::LoginError(std::string content, bool swap) {
+    using namespace mup::html;
+
+    return div_<(id = "login-error", class_ = "form-error")>{
+        (hidden = content.empty(), hx_swap_oob = swap),
+        std::move(content),
+    };
 }

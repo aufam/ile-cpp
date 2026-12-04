@@ -725,7 +725,12 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 .mini-chart-head { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
 .chart-total { font-size: 20px; }
 .chart-bars { height: 128px; display: flex; align-items: stretch; justify-content: space-around; gap: 8px; border-bottom: 1px solid var(--line); padding: 0 3px; }
+.chart-bars.item-chart-bars { height: 152px; gap: 6px; }
 .chart-col { flex: 1; min-width: 8px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
+.item-chart-col { min-width: 0; }
+.chart-item-count { color: var(--ink-700); font-size: 10px; line-height: 1; }
+.chart-col small.chart-item-label { width: 100%; overflow: hidden; padding-bottom: 5px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.chart-empty { width: 100%; display: grid; place-items: center; color: var(--ink-500); font-size: 11px; text-align: center; }
 .chart-bar { width: min(26px, 78%); min-height: 10px; background: linear-gradient(180deg, var(--blue-300), var(--blue-700)); border-radius: 6px 6px 2px 2px; display: block; }
 .chart-bar.gold-bar { background: linear-gradient(180deg, var(--gold-300), var(--gold-500)); }
 .chart-bar.h32 { height: 32%; }
@@ -738,6 +743,17 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 .chart-bar.h72 { height: 72%; }
 .chart-bar.h82 { height: 82%; }
 .chart-bar.h92 { height: 92%; }
+.chart-bar.chart-h0 { height: 3%; }
+.chart-bar.chart-h10 { height: 10%; }
+.chart-bar.chart-h20 { height: 20%; }
+.chart-bar.chart-h30 { height: 30%; }
+.chart-bar.chart-h40 { height: 40%; }
+.chart-bar.chart-h50 { height: 50%; }
+.chart-bar.chart-h60 { height: 60%; }
+.chart-bar.chart-h70 { height: 70%; }
+.chart-bar.chart-h80 { height: 80%; }
+.chart-bar.chart-h90 { height: 90%; }
+.chart-bar.chart-h100 { height: 100%; }
 .chart-col small { color: var(--ink-500); font-size: 9px; padding-bottom: 5px; }
 .chart-legend { color: var(--ink-500); font-size: 10px; }
 .legend-blue, .legend-gold { width: 9px; height: 9px; display: inline-block; border-radius: 3px; background: var(--blue-600); }
@@ -1226,6 +1242,32 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 .app-shell[data-role="Branch Leader"] .attendance-table-card tbody tr.role-management-record { display: none !important; }
 .shell-user .user-menu { border: 0; background: transparent; cursor: pointer; }
 .logout-button { border: 0; cursor: pointer; }
+.app-shell[data-role="Branch Staff"] .dashboard-main-grid .team-row[data-id]:not([data-id="18"]) { display: none !important; }
+.app-shell[data-role="Branch Leader"] .dashboard-main-grid .team-row[data-id="100"] { display: none !important; }
+.attendance-map.coordinate-map {
+  background-color: #edf3ee;
+  background-image: none;
+  width: min(100%, 360px);
+  height: auto;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+}
+.map-tile-base {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  object-fit: cover; border-radius: inherit;
+}
+.coordinate-map .map-axis-label { position: absolute; z-index: 2; color: #506a5b; font-size: 8px; font-weight: 700; }
+.coordinate-map .axis-north { top: 6px; left: 8px; }
+.coordinate-map .axis-south { bottom: 52px; left: 8px; }
+.coordinate-map .axis-west { bottom: 52px; left: 43%; }
+.coordinate-map .axis-east { bottom: 52px; right: 8px; }
+.branch-coordinate-marker {
+  position: absolute; z-index: 3; width: 25px; height: 25px; display: grid; place-items: center;
+  color: white; background: var(--navy-800); border: 2px solid white; border-radius: 50% 50% 50% 4px;
+  transform: translate(-50%,-50%) rotate(-45deg); box-shadow: var(--shadow-sm); font-size: 10px;
+}
+.map-pin.real-coordinate-pin { transform: translate(-50%,-50%); border-radius: 50%; }
+.map-pin.real-coordinate-pin::first-letter { transform: none; }
 .app-shell[data-role="Branch Staff"] .role-management-only,
 .app-shell[data-role="Branch Staff"] .role-leader-only,
 .app-shell[data-role="Branch Staff"] .role-price-editor,

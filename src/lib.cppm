@@ -1,8 +1,8 @@
 module;
 
 #include <string>
-#include <optional>
 #include <vector>
+#include <unordered_map>
 
 export module ile;
 
@@ -14,13 +14,14 @@ export module ile;
 export enum class Role : long long { BranchStaff, BranchLeader, Management, HR };
 
 export struct Employee {
-    long long                id;
-    std::string              nik; // nomor induk kantor
-    std::string              name;
-    std::string              face_embedding;
-    Role                     role;
-    std::optional<long long> branch_id;
-    long long                salary;
+    long long   id;
+    std::string nik; // nomor induk kantor
+    std::string name;
+    std::string password;
+    std::string face_embedding;
+    Role        role;
+    long long   branch_id; // 0=management or hr
+    long long   salary;
 };
 
 export struct Branch {
@@ -160,4 +161,33 @@ export struct Stats {
     std::vector<Attendance>  attendances;
     std::vector<Employee>    employees;
     std::vector<Branch>      branches;
+};
+
+
+export struct Cache {
+    std::unordered_map<long long, Employee>        employees;
+    std::unordered_map<long long, Branch>          branches;
+    std::unordered_map<long long, Session>         sessions;
+    std::unordered_map<long long, Item>            items;
+    std::unordered_map<long long, Price>           prices;
+    std::unordered_map<long long, PriceList>       price_lists;
+    std::unordered_map<long long, Payment>         payment;
+    std::unordered_map<long long, Transaction>     transactions;
+    std::unordered_map<long long, TransactionItem> transaction_items;
+    std::unordered_map<long long, Attendance>      attendances;
+};
+
+export struct Dashboard {
+    long long successful_transactions_count;
+    long long pending_transaction_count;
+
+    std::string successful_transaction_value; // formatted in rupiah, may be personal staff
+    std::string total_transaction_value;      // formatted in rupiah, for a branch or total
+    std::string transaction_value_change;     // compared to yesterday,
+    std::string staff_attendance_rate;        // formatted in percent
+
+    std::vector<long long> transactions; // newest first
+    std::vector<long long> attendances;
+    std::vector<long long> employees;
+    std::vector<long long> branches;
 };

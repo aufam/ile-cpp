@@ -11,6 +11,6 @@ path = "src/main.cpp"
 
 [dependencies]
 boost = { version = "1.92.0", features = ["url"] }
-brb = { path = "/home/aufa/brb", features = ["static_files"]  }
+brb = { version = "0.3.0", features = ["static_files", "date"]  }
 cpx = { version = "0.2.0", features = ["fmt", "sqlite", "yyjson"] }
 mup = { version = "0.1.6" }

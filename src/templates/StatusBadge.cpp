@@ -2,8 +2,6 @@ module;
 
 #include <mup/html.h>
 
-#include <string>
-
 module ile.templates;
 
 std::string templates::StatusBadge(std::string label, std::string tone) {

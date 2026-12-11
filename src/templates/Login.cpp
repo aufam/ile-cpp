@@ -45,7 +45,7 @@ std::string templates::Login() {
                     id           = "login-password",
                     class_       = "input",
                     type         = "password",
-                    name_        = "password",
+                    name         = "password",
                     autocomplete = "current-password",
                     required,
                     placeholder = "Masukkan password"

@@ -8,7 +8,7 @@ std::string templates::Index(std::string content) {
     using namespace mup::html;
 
     return html<(lang = "id")>(
-        head<>(
+        head<>{
             meta<(charset = "utf-8")>,
             meta<(name_ = "viewport", content_ = "width=device-width, initial-scale=1")>,
             meta<(name_ = "htmx-config", content_ = "{&quot;allowNestedOobSwaps&quot;:false}")>,
@@ -16,8 +16,11 @@ std::string templates::Index(std::string content) {
             link_<(rel = "stylesheet", href = "styles.css")>,
             title<>{"ILE — I Love Emas"},
             script<(defer, src = "htmx.min.js")>{},
-            script<(defer, src = "hx-ws.min.js")>{}
-        ),
-        body<>(std::move(content))
+            script<(defer, src = "hx-ws.min.js")>{},
+        },
+
+        body<>{
+            std::move(content),
+        }
     );
 }

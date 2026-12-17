@@ -17,4 +17,4 @@ path = "test/main.cpp"
 boost = { version = "1.92.0", features = ["url"] }
 brb = { version = "0.3.1", features = ["static_files", "multipart", "date"]  }
 cpx = { version = "0.2.0", features = ["fmt", "sqlite", "yyjson"] }
-mup = { version = "0.1.6" }
+mup = { version = "0.1.7" }

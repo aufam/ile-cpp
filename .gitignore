@@ -3,6 +3,8 @@
 /*[Rr]elease*
 
 __pycache__
+backup
+*.db
 
 .*
 !.gitignore

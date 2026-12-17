@@ -1,0 +1,166 @@
+PRAGMA foreign_keys = ON;
+
+-- Journal mode: persistent across connections and database reopenings.
+PRAGMA journal_mode = WAL;
+
+/*
+ * Employees & Branches
+ */
+
+CREATE TABLE branches (
+    id          INTEGER PRIMARY KEY,
+    name        TEXT NOT NULL,
+    leader_id   INTEGER REFERENCES employees(id),
+    latitude    REAL NOT NULL,
+    longitude   REAL NOT NULL,
+    map         TEXT NOT NULL
+);
+
+CREATE TABLE employees (
+    id              INTEGER PRIMARY KEY,
+    nik             TEXT NOT NULL UNIQUE,
+    name            TEXT NOT NULL,
+    password        TEXT NOT NULL,
+    face_embedding  BLOB NOT NULL,
+    role            INTEGER NOT NULL,
+    branch_id       INTEGER REFERENCES branches(id), -- null means management
+    salary          INTEGER NOT NULL
+);
+
+/*
+ * Sessions
+ */
+
+CREATE TABLE sessions (
+    id          INTEGER PRIMARY KEY,
+    session_id  TEXT NOT NULL UNIQUE,
+    employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    last_page   INTEGER NOT NULL DEFAULT 0 CHECK (last_page BETWEEN 0 AND 10)
+);
+
+/*
+ * Items
+ */
+
+CREATE TABLE items (
+    id          INTEGER PRIMARY KEY,
+    type        INTEGER NOT NULL CHECK (type BETWEEN 0 AND 7),
+    category    INTEGER NOT NULL CHECK (category BETWEEN 0 AND 5),
+    name        TEXT NOT NULL,
+    variant     TEXT NOT NULL DEFAULT '',
+    purity      REAL NOT NULL DEFAULT 0,
+    unit        INTEGER NOT NULL CHECK (unit BETWEEN 0 AND 1),
+    description TEXT NOT NULL DEFAULT ''
+);
+
+/*
+ * Prices
+ */
+
+CREATE TABLE prices (
+    id      INTEGER PRIMARY KEY,
+    item_id INTEGER NOT NULL REFERENCES items(id),
+    price   INTEGER NOT NULL
+);
+
+/*
+ * Price Lists
+ */
+
+CREATE TABLE price_lists (
+    id             INTEGER PRIMARY KEY,
+    branch_id      INTEGER NOT NULL REFERENCES branches(id),
+    effective_date TEXT NOT NULL,
+    created_at     TEXT NOT NULL,
+    created_by     INTEGER NOT NULL REFERENCES employees(id)
+);
+
+/*
+ * Transactions
+ */
+
+CREATE TABLE transactions (
+    id                 INTEGER PRIMARY KEY,
+    branch_id          INTEGER NOT NULL REFERENCES branches(id),
+    employee_id        INTEGER NOT NULL REFERENCES employees(id),
+    customer_id        INTEGER NOT NULL,
+    customer_name      TEXT NOT NULL,
+    type               INTEGER NOT NULL CHECK (type BETWEEN 0 AND 1),
+    status             INTEGER NOT NULL DEFAULT 0 CHECK (status BETWEEN 0 AND 3),
+    transaction_number TEXT NOT NULL,
+    transaction_date   TEXT NOT NULL,
+    subtotal           INTEGER NOT NULL DEFAULT 0,
+    discount           INTEGER NOT NULL DEFAULT 0,
+    total              INTEGER NOT NULL DEFAULT 0,
+    paid_amount        INTEGER NOT NULL DEFAULT 0,
+    payment_status     INTEGER NOT NULL DEFAULT 0 CHECK (payment_status BETWEEN 0 AND 2)
+);
+
+CREATE TABLE transaction_items (
+    id          INTEGER PRIMARY KEY,
+    transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+    item_id     INTEGER NOT NULL REFERENCES items(id),
+    price_id    INTEGER REFERENCES prices(id),
+    name        TEXT NOT NULL,
+    variant     TEXT NOT NULL DEFAULT '',
+    weight_mg   INTEGER NOT NULL,
+    condition   INTEGER NOT NULL CHECK (condition BETWEEN 0 AND 4),
+    adjustment  INTEGER NOT NULL DEFAULT 0,
+    subtotal    INTEGER NOT NULL
+);
+
+/*
+ * Payments
+ */
+
+CREATE TABLE payments (
+    id             INTEGER PRIMARY KEY,
+    transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+    method         INTEGER NOT NULL CHECK (method BETWEEN 0 AND 2),
+    amount         INTEGER NOT NULL CHECK (amount > 0)
+);
+
+/*
+ * Attendance
+ */
+
+CREATE TABLE attendances (
+    id          INTEGER PRIMARY KEY,
+    type        INTEGER NOT NULL CHECK (type BETWEEN 0 AND 1),
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    date        TEXT NOT NULL,
+    time        TEXT NOT NULL,
+    latitude    REAL NOT NULL,
+    longitude   REAL NOT NULL
+);
+
+/*
+ * Indexes
+ */
+
+CREATE INDEX idx_employees_branch
+    ON employees(branch_id);
+
+CREATE INDEX idx_sessions_employee
+    ON sessions(employee_id);
+
+CREATE INDEX idx_prices_item
+    ON prices(item_id);
+
+CREATE INDEX idx_price_lists_branch_date
+    ON price_lists(branch_id, effective_date);
+
+CREATE INDEX idx_transactions_branch_date
+    ON transactions(branch_id, transaction_date);
+
+CREATE INDEX idx_transactions_employee
+    ON transactions(employee_id);
+
+CREATE INDEX idx_transaction_items_transaction
+    ON transaction_items(transaction_id);
+
+CREATE INDEX idx_payments_transaction
+    ON payments(transaction_id);
+
+CREATE INDEX idx_attendances_employee_date
+    ON attendances(employee_id, date);

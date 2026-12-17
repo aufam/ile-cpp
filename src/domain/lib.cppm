@@ -1,39 +1,64 @@
 module;
 
 #include <string>
-#include <vector>
-#include <unordered_map>
 
 export module ile:domain;
 
-
-/*
- * employees, branches, and browser sessions
- */
-
 export namespace ile {
+    /*
+     * employees, branches, and browser sessions
+     */
+
     enum class Role : long long { BranchStaff, BranchLeader, Management, HR };
 
     struct Employee {
-        long long   id;
         std::string nik; // nomor induk kantor
         std::string name;
-        std::string password;
-        std::string face_embedding;
         Role        role;
         long long   branch_id; // 0=management or hr
-        long long   salary;
     };
 
     struct Branch {
-        long long   id;
         std::string name;
         long long   leader_id;
         double      latitude;
         double      longitude;
+        std::string map;
     };
 
-    enum class Page : long long { Dashboard, Transaction, Attendance, Calender }; // TODO
+    enum class Page : long long {
+        Dashboard,
+        Transactions,
+        Queue,
+        Attendance,
+        Calendar,
+        Performance,
+        Employees,
+        Prices,
+        Notifications,
+        Branches,
+        Presentation,
+    }; // TODO
+
+    std::string to_string(Page page) {
+        std::string route;
+
+        switch (page) {
+        case Page::Dashboard: route = "dashboard"; break;
+        case Page::Transactions: route = "transactions"; break;
+        case Page::Queue: route = "queue"; break;
+        case Page::Attendance: route = "attendance"; break;
+        case Page::Calendar: route = "calendar"; break;
+        case Page::Performance: route = "performance"; break;
+        case Page::Employees: route = "employees"; break;
+        case Page::Prices: route = "prices"; break;
+        case Page::Notifications: route = "notifications"; break;
+        case Page::Branches: route = "branches"; break;
+        case Page::Presentation: route = "presentation"; break;
+        }
+
+        return route;
+    }
 
     struct Session {
         long long   id;
@@ -51,32 +76,6 @@ export namespace ile {
     enum class ItemCategory : long long { GoldBar, GoldJewelry, Ingot, High, Low, Standard };
     enum class WeightUnit : long long { Gram, Kilogram };
 
-    struct Item {
-        long long    id;
-        ItemType     type;
-        ItemCategory category;
-        std::string  name;
-        std::string  variant;
-        double       purity;
-        WeightUnit   unit;
-        std::string  description;
-    };
-
-    struct Price {
-        long long id;
-        long long item_id;
-        long long price;
-    };
-
-    struct PriceList {
-        long long         id;
-        long long         branch_id;
-        std::string       effective_date;
-        std::string       created_at;
-        long long         created_by;
-        std::vector<Item> item_prices;
-    };
-
 
     /*
      * Transactions
@@ -91,78 +90,10 @@ export namespace ile {
     enum class PaymentStatus : long long { Unpaid, PartiallyPaid, Paid };
     enum class ItemCondition : long long { Standard, Good, Excellent, Damaged, Incomplete };
 
-    struct Payment {
-        long long     id;
-        PaymentMethod method;
-        long long     amount;
-    };
-
-    struct TransactionItem {
-        long long     id;
-        long long     item_id;
-        long long     price_id;
-        std::string   name;
-        std::string   variant;
-        long long     weight_mg;
-        ItemCondition condition;
-        long long     adjustment;
-        long long     subtotal;
-    };
-
-    struct Transaction {
-        long long                    id;
-        long long                    branch_id;
-        long long                    employee_id;
-        long long                    customer_id;
-        std::string                  customer_name;
-        TransactionType              type;
-        TransactionStatus            status;
-        std::string                  transaction_number;
-        std::string                  transaction_date;
-        long long                    subtotal;
-        long long                    discount;
-        long long                    total;
-        long long                    paid_amount;
-        PaymentStatus                payment_status;
-        std::vector<TransactionItem> items;
-        std::vector<Payment>         payments;
-    };
-
 
     /*
      * Attendance
      */
 
     enum class AttendanceType : long long { CheckIn, CheckOut };
-
-    struct Attendance {
-        long long      id;
-        AttendanceType type;
-        long long      employee_id;
-        std::string    date;
-        std::string    time;
-        double         latitude;
-        double         longitude;
-    };
-
-
-    /*
-     * Renderable
-     */
-    struct Dashboard {
-        long long successful_transactions_count;
-        long long pending_transaction_count;
-
-        std::string successful_transaction_value; // formatted in rupiah, may be personal staff
-        std::string total_transaction_value;      // formatted in rupiah, for a branch or total
-        std::string transaction_value_change;     // compared to yesterday,
-        std::string staff_attendance_rate;        // formatted in percent
-
-        std::vector<long long> transactions; // newest first
-        std::vector<long long> attendances;
-        std::vector<long long> employees;
-        std::vector<long long> branches;
-
-        std::string render();
-    };
 } // namespace ile

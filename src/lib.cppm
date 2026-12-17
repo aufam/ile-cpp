@@ -1,3 +1,4 @@
 export module ile;
 export import :domain;
-export import :database;
+export import :repository;
+export import :html;

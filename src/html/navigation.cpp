@@ -75,3 +75,23 @@ auto ile::html::navigation(Page page, bool active) -> std::string {
         span<(class_ = "nav-label-long")>{label},
     };
 };
+
+auto ile::html::navigation_links(Page page, Role role) -> std::string {
+    std::string links = p<(class_ = "nav-section-label")>{"MENU UTAMA"};
+    links += navigation(Page::Dashboard, page == Page::Dashboard);
+    links += navigation(Page::Transactions, page == Page::Transactions);
+    links += navigation(Page::Queue, page == Page::Queue);
+    links += navigation(Page::Attendance, page == Page::Attendance);
+    links += navigation(Page::Calendar, page == Page::Calendar);
+    links += navigation(Page::Performance, page == Page::Performance);
+    links += navigation(Page::Employees, page == Page::Employees);
+    links += navigation(Page::Prices, page == Page::Prices);
+    links += navigation(Page::Notifications, page == Page::Notifications);
+
+    if (role != Role::BranchStaff)
+        links += navigation(Page::Branches, page == Page::Branches);
+    if (role != Role::Management && role != Role::HR)
+        links += navigation(Page::Presentation, page == Page::Presentation);
+
+    return links;
+}

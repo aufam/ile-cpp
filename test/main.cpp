@@ -16,12 +16,12 @@ static auto render_dashboard(std::string_view page) -> bool {
 
     if (page == "dashboard-staff" || page == "dashboard-branch-staff") {
         fmt::println("{}", ile::html::Dashboard(staff, branch));
-        fmt::println("{}", ile::html::TotalTransactions(6));
-        fmt::println("{}", ile::html::PurchaseSummary(4, 4200000));
-        fmt::println("{}", ile::html::SaleSummary(2, 1800000));
-        fmt::println("{}", ile::html::PendingTransactions(1));
+        fmt::println("{}", ile::html::MyTransactions(6));
+        fmt::println("{}", ile::html::MyPurchases(4, 4200000));
+        fmt::println("{}", ile::html::MySales(2, 1800000));
+        fmt::println("{}", ile::html::MyQueue(1));
         fmt::println("{}", ile::html::TransactionActivity(std::array<long long, 7>{2, 4, 3, 5, 6, 4, 6}));
-        fmt::println("{}", ile::html::AttendanceSummary(4, 5, 0));
+        fmt::println("{}", ile::html::PersonalAttendance(true, "08:02"));
         return true;
     }
 

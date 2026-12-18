@@ -12,6 +12,7 @@ namespace ile::html {
 
     // components
     std::string navigation(Page, bool active);
+    std::string navigation_links(Page page, Role role);
     std::string dashboard_placeholder(std::string element_id, std::string class_name);
     std::string stat_card_content(std::string label, std::string value, std::string detail, std::string icon);
     std::string dashboard_panel(
@@ -36,6 +37,11 @@ export namespace ile::html {
     std::string ActiveBranches(long long active, long long total);
     std::string TransactionActivity(const std::array<long long, 7> &counts);
     std::string AttendanceSummary(long long present, long long scheduled, long long late);
+    std::string MyTransactions(long long count);
+    std::string MyPurchases(long long count, long long amount);
+    std::string MySales(long long count, long long amount);
+    std::string MyQueue(long long count);
+    std::string PersonalAttendance(bool checked_in, std::string checked_in_at);
     std::string TotalEmployees(long long count);
     std::string PresentEmployees(long long present, long long scheduled);
     std::string LateCheckIns(long long count);

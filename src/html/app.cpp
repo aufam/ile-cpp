@@ -115,23 +115,7 @@ auto ile::html::App(Page page, const Employee &employee, const Branch &branch, s
             ),
 
             nav<(class_ = "side-nav", aria_label = "Navigasi utama")>(
-                p<(class_ = "nav-section-label")>{"MENU UTAMA"},
-                navigation(Page::Dashboard, page == Page::Dashboard),
-                navigation(Page::Transactions, page == Page::Transactions),
-                navigation(Page::Queue, page == Page::Queue),
-                navigation(Page::Attendance, page == Page::Attendance),
-                navigation(Page::Calendar, page == Page::Calendar),
-                navigation(Page::Performance, page == Page::Performance),
-                navigation(Page::Employees, page == Page::Employees),
-                navigation(Page::Prices, page == Page::Prices),
-                navigation(Page::Notifications, page == Page::Notifications),
-                mup::when(
-                    employee.role != Role::BranchStaff, [&]() { return navigation(Page::Branches, page == Page::Branches); }
-                ),
-                mup::when(
-                    employee.role != Role::Management && employee.role != Role::HR,
-                    [&]() { return navigation(Page::Presentation, page == Page::Presentation); }
-                ),
+                navigation_links(page, employee.role),
 
                 div_<(class_ = "nav-gap")>{},
                 div_<(class_ = "sidebar-live role-branch-only")>{
@@ -149,10 +133,33 @@ auto ile::html::App(Page page, const Employee &employee, const Branch &branch, s
 
         div_<(class_ = "shell-main")>(
             header<(class_ = "topbar")>(
+                details<(class_ = "mobile-menu")>(
+                    summary<(class_ = "mobile-menu-toggle", aria_label = "Buka atau tutup navigasi")>(
+                        span<(class_ = "mobile-menu-icon")>{"☰"},
+                        span<>{"Menu"}
+                    ),
+                    aside<(class_ = "mobile-drawer")>(
+                        div_<(class_ = "mobile-drawer-identity")>(
+                            span<(class_ = "avatar")>{employee_initials},
+                            span<(class_ = "mobile-drawer-who")>(
+                                b<>{employee.name},
+                                small<>{employee_role}
+                            )
+                        ),
+                        div_<(class_ = "mobile-drawer-branch")>(
+                            small<>{"CABANG AKTIF"},
+                            strong<>{active_branch}
+                        ),
+                        nav<(class_ = "side-nav mobile-drawer-nav", aria_label = "Navigasi utama")>{
+                            navigation_links(page, employee.role)
+                        }
+                    )
+                ),
                 div_<(class_ = "topbar-heading")>(
                     span<(class_ = "breadcrumb")>{"ILE / Operasional"}, h1<>{page_title}, p<(class_ = "sub")>{subtitle}
                 ),
                 div_<(class_ = "spacer")>{},
+                span<(class_ = "mobile-role-badge", aria_label = "Peran aktif")>{employee_role},
                 div_<(class_ = "topbar-branch")>(
                     span<(class_ = "branch-avatar")>{
                         employee.role == Role::Management ? "Management"
@@ -164,14 +171,7 @@ auto ile::html::App(Page page, const Employee &employee, const Branch &branch, s
 
                 // TODO implement notifications
             ),
-            main<(id = "page-content", class_ = "page", tabindex = "-1")>{std::move(content)},
-            nav<(class_ = "mobile-nav", aria_label = "Navigasi mobile")>(
-                navigation(Page::Dashboard, page == Page::Dashboard),
-                navigation(Page::Transactions, page == Page::Transactions),
-                navigation(Page::Attendance, page == Page::Attendance),
-                navigation(Page::Performance, page == Page::Performance)
-                // TODO: others?
-            )
+            main<(id = "page-content", class_ = "page", tabindex = "-1")>{std::move(content)}
         ),
         div_<(id = "notification-panel", class_ = "notification-panel", hidden)>{},
         div_<(id = "modal-container", aria_live = "polite")>{},

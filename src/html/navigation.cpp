@@ -60,7 +60,7 @@ auto ile::html::navigation(Page page, bool active) -> std::string {
         route = "branches";
         break;
     case Page::Presentation:
-        label = "Presentasi Produk";
+        label = "Presentasi Hasil";
         icon  = "◇";
         route = "presentation";
         break;
@@ -79,8 +79,10 @@ auto ile::html::navigation(Page page, bool active) -> std::string {
 auto ile::html::navigation_links(Page page, Role role) -> std::string {
     std::string links = p<(class_ = "nav-section-label")>{"MENU UTAMA"};
     links += navigation(Page::Dashboard, page == Page::Dashboard);
-    links += navigation(Page::Transactions, page == Page::Transactions);
-    links += navigation(Page::Queue, page == Page::Queue);
+    if (role != Role::HR)
+        links += navigation(Page::Transactions, page == Page::Transactions);
+    if (role == Role::BranchStaff || role == Role::BranchLeader)
+        links += navigation(Page::Queue, page == Page::Queue);
     links += navigation(Page::Attendance, page == Page::Attendance);
     links += navigation(Page::Calendar, page == Page::Calendar);
     links += navigation(Page::Performance, page == Page::Performance);

@@ -31,7 +31,7 @@ static auto initials(const std::string &name) -> std::string {
     if (first == std::string::npos)
         return "?";
 
-    const auto last = name.find_last_not_of(' ');
+    const auto last      = name.find_last_not_of(' ');
     const auto separator = name.find(' ', first);
     if (separator == std::string::npos || separator > last)
         return name.substr(first, 1);
@@ -42,55 +42,55 @@ static auto initials(const std::string &name) -> std::string {
 static auto page_copy(ile::Page page, std::string &title, std::string &subtitle) -> void {
     switch (page) {
     case ile::Page::Dashboard:
-        title = "Ringkasan";
+        title    = "Ringkasan";
         subtitle = "Pantau aktivitas dan kondisi operasional hari ini.";
         break;
     case ile::Page::Transactions:
-        title = "Transaksi";
+        title    = "Transaksi";
         subtitle = "Kelola pembelian dan penjualan di cabang.";
         break;
     case ile::Page::Queue:
-        title = "Antrian Transaksi";
+        title    = "Antrian Transaksi";
         subtitle = "Pantau transaksi yang menunggu dan sedang diproses.";
         break;
     case ile::Page::Attendance:
-        title = "Absensi";
+        title    = "Absensi";
         subtitle = "Tinjau kehadiran karyawan.";
         break;
     case ile::Page::Calendar:
-        title = "Kalender Absensi";
+        title    = "Kalender Absensi";
         subtitle = "Lihat jadwal dan riwayat kehadiran.";
         break;
     case ile::Page::Performance:
-        title = "Kinerja";
+        title    = "Kinerja";
         subtitle = "Pantau pencapaian karyawan dan cabang.";
         break;
     case ile::Page::Employees:
-        title = "Karyawan";
+        title    = "Karyawan";
         subtitle = "Kelola informasi dan akses karyawan.";
         break;
     case ile::Page::Prices:
-        title = "Harga Produk";
+        title    = "Harga Produk";
         subtitle = "Lihat harga produk yang berlaku di cabang.";
         break;
     case ile::Page::Notifications:
-        title = "Notifikasi";
+        title    = "Notifikasi";
         subtitle = "Pembaruan penting untuk operasional.";
         break;
     case ile::Page::Branches:
-        title = "Cabang";
+        title    = "Cabang";
         subtitle = "Ringkasan dan pengelolaan cabang.";
         break;
     case ile::Page::Presentation:
-        title = "Presentasi Produk";
-        subtitle = "Tampilkan informasi produk kepada pelanggan.";
+        title    = "Presentasi Hasil";
+        subtitle = "Pilih hasil transaksi untuk ditampilkan kepada pelanggan.";
         break;
     }
 }
 
 auto ile::html::App(Page page, const Employee &employee, const Branch &branch, std::string content) -> std::string {
-    const std::string employee_role = ::role_name(employee.role);
-    const std::string active_branch = ::branch_name(employee.role, branch);
+    const std::string employee_role     = ::role_name(employee.role);
+    const std::string active_branch     = ::branch_name(employee.role, branch);
     const std::string employee_initials = ::initials(employee.name);
 
     std::string page_title, subtitle;
@@ -135,21 +135,14 @@ auto ile::html::App(Page page, const Employee &employee, const Branch &branch, s
             header<(class_ = "topbar")>(
                 details<(class_ = "mobile-menu")>(
                     summary<(class_ = "mobile-menu-toggle", aria_label = "Buka atau tutup navigasi")>(
-                        span<(class_ = "mobile-menu-icon")>{"☰"},
-                        span<>{"Menu"}
+                        span<(class_ = "mobile-menu-icon")>{"☰"}, span<>{"Menu"}
                     ),
                     aside<(class_ = "mobile-drawer")>(
                         div_<(class_ = "mobile-drawer-identity")>(
                             span<(class_ = "avatar")>{employee_initials},
-                            span<(class_ = "mobile-drawer-who")>(
-                                b<>{employee.name},
-                                small<>{employee_role}
-                            )
+                            span<(class_ = "mobile-drawer-who")>(b<>{employee.name}, small<>{employee_role})
                         ),
-                        div_<(class_ = "mobile-drawer-branch")>(
-                            small<>{"CABANG AKTIF"},
-                            strong<>{active_branch}
-                        ),
+                        div_<(class_ = "mobile-drawer-branch")>(small<>{"CABANG AKTIF"}, strong<>{active_branch}),
                         nav<(class_ = "side-nav mobile-drawer-nav", aria_label = "Navigasi utama")>{
                             navigation_links(page, employee.role)
                         }

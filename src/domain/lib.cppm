@@ -1,6 +1,7 @@
 module;
 
 #include <string>
+#include <vector>
 
 export module ile:domain;
 
@@ -89,6 +90,62 @@ export namespace ile {
     enum class PaymentMethod : long long { Cash, BankTransfer, Other };
     enum class PaymentStatus : long long { Unpaid, PartiallyPaid, Paid };
     enum class ItemCondition : long long { Standard, Good, Excellent, Damaged, Incomplete };
+    enum class MeasurementPhotoKind : long long { Jewelry, Scale, Xrf };
+
+    struct CatalogItem {
+        long long   id;
+        std::string name;
+        std::string variant;
+        double      purity;
+    };
+
+    struct TransactionListItem {
+        long long         id;
+        std::string       transaction_number;
+        std::string       customer_name;
+        std::string       transaction_date;
+        std::string       branch_name;
+        TransactionType   type;
+        TransactionStatus status;
+        long long         total;
+        long long         item_count;
+        long long         current_step;
+    };
+
+    struct TransactionLineItem {
+        long long     id;
+        long long     item_id;
+        std::string   name;
+        std::string   variant;
+        long long     weight_mg;
+        double        purity;
+        ItemCondition condition;
+        long long     adjustment;
+        long long     subtotal;
+        std::string   appraisal_notes;
+        std::string   jewelry_photo;
+        std::string   scale_photo;
+        std::string   xrf_photo;
+    };
+
+    struct TransactionRecord {
+        long long                        id;
+        long long                        customer_id;
+        std::string                      customer_name;
+        std::string                      transaction_number;
+        std::string                      transaction_date;
+        std::string                      branch_name;
+        TransactionType                  type;
+        TransactionStatus                status;
+        long long                        subtotal;
+        long long                        discount;
+        long long                        total;
+        long long                        paid_amount;
+        PaymentStatus                    payment_status;
+        long long                        current_step;
+        std::string                      notes;
+        std::vector<TransactionLineItem> items;
+    };
 
 
     /*

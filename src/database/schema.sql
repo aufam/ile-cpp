@@ -87,8 +87,12 @@ CREATE TABLE transactions (
     customer_name      TEXT NOT NULL,
     type               INTEGER NOT NULL CHECK (type BETWEEN 0 AND 1),
     status             INTEGER NOT NULL DEFAULT 0 CHECK (status BETWEEN 0 AND 3),
+    current_step       INTEGER NOT NULL DEFAULT 1 CHECK (current_step BETWEEN 1 AND 4),
     transaction_number TEXT NOT NULL,
     transaction_date   TEXT NOT NULL,
+    updated_at         TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_by         INTEGER REFERENCES employees(id),
+    notes              TEXT NOT NULL DEFAULT '',
     subtotal           INTEGER NOT NULL DEFAULT 0,
     discount           INTEGER NOT NULL DEFAULT 0,
     total              INTEGER NOT NULL DEFAULT 0,
@@ -104,9 +108,14 @@ CREATE TABLE transaction_items (
     name        TEXT NOT NULL,
     variant     TEXT NOT NULL DEFAULT '',
     weight_mg   INTEGER NOT NULL,
+    purity      REAL NOT NULL DEFAULT 0 CHECK (purity BETWEEN 0 AND 1),
     condition   INTEGER NOT NULL CHECK (condition BETWEEN 0 AND 4),
     adjustment  INTEGER NOT NULL DEFAULT 0,
-    subtotal    INTEGER NOT NULL
+    subtotal    INTEGER NOT NULL,
+    appraisal_notes TEXT NOT NULL DEFAULT '',
+    jewelry_photo   TEXT NOT NULL DEFAULT '',
+    scale_photo     TEXT NOT NULL DEFAULT '',
+    xrf_photo       TEXT NOT NULL DEFAULT ''
 );
 
 /*
@@ -155,6 +164,9 @@ CREATE INDEX idx_transactions_branch_date
 
 CREATE INDEX idx_transactions_employee
     ON transactions(employee_id);
+
+CREATE INDEX idx_transactions_branch_status_date
+    ON transactions(branch_id, status, transaction_date);
 
 CREATE INDEX idx_transaction_items_transaction
     ON transaction_items(transaction_id);

@@ -102,9 +102,7 @@ int main() {
         brb::multipart::Reader r(c);
 
         std::string ret = "uploaded";
-        int         cnt = 0;
         while (true) {
-            fmt::println("cnt={}", cnt++);
             auto opart = co_await r.next();
             if (!opart.has_value()) {
                 ret = "no image specified";
@@ -113,12 +111,8 @@ int main() {
 
             auto &part = *opart;
 
-            fmt::println("dis={}", part.headers[brb::field::content_disposition]);
-            auto [name, params, _] = brb::parse_options_header(part.headers[brb::field::content_disposition]);
-            if (name != "image") {
-                continue;
-            }
-            if (params["filename"].empty()) {
+            auto [_, name, _] = part.disposition();
+            if (name != "face") {
                 continue;
             }
 
@@ -146,7 +140,7 @@ int main() {
 
             auto &part = *opart;
 
-            auto [name, params, _] = brb::parse_options_header(part.headers[brb::field::content_disposition]);
+            auto [type, name, filename] = part.disposition();
             if (name != "face") {
                 continue;
             }

@@ -77,6 +77,35 @@ export namespace ile {
     enum class ItemCategory : long long { GoldBar, GoldJewelry, Ingot, High, Low, Standard };
     enum class WeightUnit : long long { Gram, Kilogram };
 
+    struct PriceBranch {
+        long long   id;
+        std::string name;
+    };
+
+    struct PriceListItem {
+        long long   item_id;
+        std::string name;
+        std::string variant;
+        double      purity;
+        WeightUnit  unit;
+        long long   price;
+    };
+
+    struct BranchPriceList {
+        long long                  id;
+        long long                  branch_id;
+        std::string                branch_name;
+        std::string                effective_date;
+        std::string                created_at;
+        std::string                created_by;
+        std::vector<PriceListItem> items;
+    };
+
+    struct PriceUpdate {
+        long long item_id;
+        long long price;
+    };
+
 
     /*
      * Transactions

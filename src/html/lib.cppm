@@ -69,6 +69,11 @@ export namespace ile::html {
     std::string TransactionDetail(const Employee &, const Branch &, const TransactionRecord &, const std::vector<CatalogItem> &);
 } // namespace ile::html
 
+/// Branch-scoped catalog prices with role-aware editing controls.
+export namespace ile::html {
+    std::string Prices(const Employee &, const Branch &, const std::vector<PriceBranch> &, const BranchPriceList &);
+} // namespace ile::html
+
 /// Presentation selector and customer-facing results page.
 export namespace ile::html {
     std::string Presentation(const Employee &, const Branch &, const std::vector<TransactionListItem> &);

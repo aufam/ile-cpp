@@ -71,7 +71,7 @@ static auto page_copy(ile::Page page, std::string &title, std::string &subtitle)
         break;
     case ile::Page::Prices:
         title    = "Harga Produk";
-        subtitle = "Lihat harga produk yang berlaku di cabang.";
+        subtitle = "Kelola harga produk sesuai cakupan cabang.";
         break;
     case ile::Page::Notifications:
         title    = "Notifikasi";

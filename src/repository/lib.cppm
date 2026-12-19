@@ -52,6 +52,14 @@ export namespace ile {
         // Dashboard page
         DashboardData get_dashboard_data(const Employee &employee);
 
+        // Prices page
+        /// Management and HR see every branch; branch employees are scoped to their assigned branch.
+        std::vector<PriceBranch> get_price_branches(const Employee &employee);
+        /// Loads the latest effective price list, enforcing branch visibility.
+        BranchPriceList          get_branch_price_list(const Employee &employee, long long branch_id);
+        /// Publishes an immutable branch-specific price-list revision.
+        void publish_branch_prices(const Employee &employee, long long branch_id, const std::vector<PriceUpdate> &updates);
+
         // Transactions page data
         std::vector<CatalogItem> get_catalog_items();
 

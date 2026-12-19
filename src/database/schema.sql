@@ -54,16 +54,6 @@ CREATE TABLE items (
 );
 
 /*
- * Prices
- */
-
-CREATE TABLE prices (
-    id      INTEGER PRIMARY KEY,
-    item_id INTEGER NOT NULL REFERENCES items(id),
-    price   INTEGER NOT NULL
-);
-
-/*
  * Price Lists
  */
 
@@ -73,6 +63,18 @@ CREATE TABLE price_lists (
     effective_date TEXT NOT NULL,
     created_at     TEXT NOT NULL,
     created_by     INTEGER NOT NULL REFERENCES employees(id)
+);
+
+/*
+ * Prices
+ */
+
+CREATE TABLE prices (
+    id            INTEGER PRIMARY KEY,
+    price_list_id INTEGER NOT NULL REFERENCES price_lists(id) ON DELETE CASCADE,
+    item_id       INTEGER NOT NULL REFERENCES items(id),
+    price         INTEGER NOT NULL CHECK (price > 0),
+    UNIQUE (price_list_id, item_id)
 );
 
 /*

@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <stdexcept>
 #include <string_view>
+#include <vector>
 
 import ile;
 import fmt;
@@ -97,6 +98,94 @@ static auto render_transaction_page(ile::Repository &repo, std::string_view page
     return false;
 }
 
+static auto render_prices_page(ile::Repository &repo, std::string_view page) -> bool {
+    std::string_view nik;
+    if (page == "prices-staff")
+        nik = "001";
+    else if (page == "prices-leader")
+        nik = "002";
+    else if (page == "prices-management")
+        nik = "003";
+    else if (page == "prices-hr")
+        nik = "004";
+    else
+        return false;
+
+    const auto employee = repo.get_employee_by_nik(nik);
+    const auto branches = repo.get_price_branches(employee);
+    if (branches.empty())
+        return false;
+
+    const auto selected_branch =
+        employee.role == ile::Role::Management || employee.role == ile::Role::HR ? branches.front().id : employee.branch_id;
+    const auto price_list = repo.get_branch_price_list(employee, selected_branch);
+    const auto branch     = employee.branch_id == 0 ? ile::Branch{} : repo.get_branch(employee.branch_id);
+
+    fmt::println("{}", ile::html::Prices(employee, branch, branches, price_list));
+    return true;
+}
+
+static auto exercise_price_workflow(ile::Repository &repo) -> bool {
+    const auto manager  = repo.get_employee_by_nik("003");
+    const auto leader   = repo.get_employee_by_nik("002");
+    const auto branches = repo.get_price_branches(manager);
+    if (branches.empty())
+        throw std::runtime_error("the price workflow needs at least one branch");
+
+    const auto branch_id = leader.branch_id;
+    if (branch_id <= 0)
+        throw std::runtime_error("the branch leader is not assigned to a branch");
+    auto current = repo.get_branch_price_list(leader, branch_id);
+    if (current.items.empty())
+        throw std::runtime_error("the price workflow needs seeded catalog prices");
+
+    const auto                          item_id        = current.items.front().item_id;
+    auto                                price          = current.items.front().price;
+    const std::vector<ile::PriceUpdate> leader_updates = {
+        {item_id, price + 10}
+    };
+    repo.publish_branch_prices(leader, branch_id, leader_updates);
+    current = repo.get_branch_price_list(leader, branch_id);
+    if (current.items.empty() || current.items.front().price != price + 10)
+        throw std::runtime_error("the branch leader price update was not published");
+
+    price                                               = current.items.front().price;
+    const std::vector<ile::PriceUpdate> manager_updates = {
+        {item_id, price + 10}
+    };
+    repo.publish_branch_prices(manager, branch_id, manager_updates);
+    const auto manager_update = repo.get_branch_price_list(manager, branch_id);
+    if (manager_update.id == current.id || manager_update.items.front().price != price + 10)
+        throw std::runtime_error("the Management price update did not create a new version");
+
+    bool denied = false;
+    try {
+        const std::vector<ile::PriceUpdate> unauthorized_updates = {
+            {item_id, price + 20}
+        };
+        repo.publish_branch_prices(leader, branch_id + 1, unauthorized_updates);
+    } catch (const std::invalid_argument &) {
+        denied = true;
+    }
+    if (!denied)
+        throw std::runtime_error("a branch leader was allowed to update another branch");
+
+    const auto staff = repo.get_employee_by_nik("001");
+    denied           = false;
+    try {
+        const std::vector<ile::PriceUpdate> unauthorized_updates = {
+            {item_id, price + 30}
+        };
+        repo.publish_branch_prices(staff, branch_id, unauthorized_updates);
+    } catch (const std::invalid_argument &) {
+        denied = true;
+    }
+    if (!denied)
+        throw std::runtime_error("branch staff was allowed to publish prices");
+
+    return true;
+}
+
 static auto exercise_transaction_workflow(ile::Repository &repo) -> bool {
     const auto employee = repo.get_employee_by_nik("001");
     const auto catalog  = repo.get_catalog_items();
@@ -165,15 +254,15 @@ int main(int argc, char **argv) {
         std::fprintf(
             stderr,
             "Usage: test dashboard-{staff|leader|management|hr} | transactions | transaction-detail | presentation | "
-            "customer-presentation | workflow-smoke\n"
+            "customer-presentation | prices-{staff|leader|management|hr} | prices-smoke | workflow-smoke\n"
         );
         return 2;
     }
 
     const auto  page          = std::string_view(argv[1]);
     const auto *database_path = std::getenv("ILE_DATABASE_PATH");
-    if (page == "workflow-smoke" && database_path == nullptr) {
-        std::fprintf(stderr, "workflow-smoke requires ILE_DATABASE_PATH to point to a disposable database copy\n");
+    if ((page == "workflow-smoke" || page == "prices-smoke") && database_path == nullptr) {
+        std::fprintf(stderr, "workflow smoke tests require ILE_DATABASE_PATH to point to a disposable database copy\n");
         return 2;
     }
 
@@ -183,7 +272,9 @@ int main(int argc, char **argv) {
     };
 
     const bool rendered = page == "workflow-smoke" ? exercise_transaction_workflow(repo)
-                                                   : render_dashboard(repo, page) || render_transaction_page(repo, page);
+                          : page == "prices-smoke" ? exercise_price_workflow(repo)
+                                                   : render_dashboard(repo, page) || render_transaction_page(repo, page) ||
+                                                         render_prices_page(repo, page);
     if (!rendered) {
         std::fprintf(stderr, "Unknown dashboard role: %s\n", argv[1]);
         return 2;

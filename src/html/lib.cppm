@@ -1,6 +1,7 @@
 module;
 
 #include <string>
+#include <string_view>
 #include <array>
 #include <vector>
 
@@ -61,6 +62,11 @@ export namespace ile::html {
     std::string LateCheckIns(long long count);
     std::string MissingCheckIns(long long count);
     std::string AttendanceActivity(const std::array<long long, 7> &counts);
+} // namespace ile::html
+
+/// Live camera attendance check-in and check-out page.
+export namespace ile::html {
+    std::string Attendance(const Employee &, const Branch &, std::string_view mode);
 } // namespace ile::html
 
 /// Transaction list and resumable appraisal workflow pages.

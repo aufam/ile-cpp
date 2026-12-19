@@ -55,7 +55,7 @@ static auto page_copy(ile::Page page, std::string &title, std::string &subtitle)
         break;
     case ile::Page::Attendance:
         title    = "Absensi";
-        subtitle = "Tinjau kehadiran karyawan.";
+        subtitle = "Check-in dan check-out dengan verifikasi wajah langsung.";
         break;
     case ile::Page::Calendar:
         title    = "Kalender Absensi";

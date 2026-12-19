@@ -125,6 +125,21 @@ static auto render_prices_page(ile::Repository &repo, std::string_view page) -> 
     return true;
 }
 
+static auto render_attendance_page(ile::Repository &repo, std::string_view page) -> bool {
+    std::string_view mode;
+    if (page == "attendance-checkin")
+        mode = "checkin";
+    else if (page == "attendance-checkout")
+        mode = "checkout";
+    else
+        return false;
+
+    const auto employee = repo.get_employee_by_nik("001");
+    const auto branch   = repo.get_branch(employee.branch_id);
+    fmt::println("{}", ile::html::Attendance(employee, branch, mode));
+    return true;
+}
+
 static auto exercise_price_workflow(ile::Repository &repo) -> bool {
     const auto manager  = repo.get_employee_by_nik("003");
     const auto leader   = repo.get_employee_by_nik("002");
@@ -254,7 +269,8 @@ int main(int argc, char **argv) {
         std::fprintf(
             stderr,
             "Usage: test dashboard-{staff|leader|management|hr} | transactions | transaction-detail | presentation | "
-            "customer-presentation | prices-{staff|leader|management|hr} | prices-smoke | workflow-smoke\n"
+            "customer-presentation | prices-{staff|leader|management|hr} | attendance-{checkin|checkout} | "
+            "prices-smoke | workflow-smoke\n"
         );
         return 2;
     }
@@ -274,7 +290,7 @@ int main(int argc, char **argv) {
     const bool rendered = page == "workflow-smoke" ? exercise_transaction_workflow(repo)
                           : page == "prices-smoke" ? exercise_price_workflow(repo)
                                                    : render_dashboard(repo, page) || render_transaction_page(repo, page) ||
-                                                         render_prices_page(repo, page);
+                                                         render_prices_page(repo, page) || render_attendance_page(repo, page);
     if (!rendered) {
         std::fprintf(stderr, "Unknown dashboard role: %s\n", argv[1]);
         return 2;

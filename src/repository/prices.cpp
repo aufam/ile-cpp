@@ -1,16 +1,19 @@
 module;
 
-#include <mutex>
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <tuple>
-#include <vector>
+#include <boost/asio.hpp>
 
 module ile;
+import cpx;
 
-auto ile::Repository::get_price_branches(const Employee &employee) -> std::vector<PriceBranch> {
-    std::lock_guard<std::mutex> lock(mtx);
+// just so that clangd not complaining on mac
+static boost::asio::awaitable<void> foo [[maybe_unused]](ile::ConnectionPool &pool) {
+    auto [conn, release] = co_await pool.acquire();
+    cpx::defer _         = release;
+}
+
+auto ile::Repository::get_price_branches(const Employee &employee) -> boost::asio::awaitable<std::vector<PriceBranch>> {
+    auto [conn, release]                  = co_await reader.acquire();
+    cpx::defer _                          = release;
     using Params                          = std::tuple<long long, long long>;
     using Row                             = std::tuple<long long, std::string_view>;
     cpx::sql::Statement<Params, Row> stmt = {
@@ -26,18 +29,20 @@ auto ile::Repository::get_price_branches(const Employee &employee) -> std::vecto
     std::vector<PriceBranch> branches;
     auto                     rows = conn(stmt);
     rows.for_each([&](long long id, std::string_view name) { branches.push_back({id, std::string(name)}); });
-    return branches;
+    co_return branches;
 }
 
-auto ile::Repository::get_branch_price_list(const Employee &employee, long long branch_id) -> BranchPriceList {
+auto ile::Repository::get_branch_price_list(const Employee &employee, long long branch_id)
+    -> boost::asio::awaitable<BranchPriceList> {
     if (branch_id <= 0)
         throw std::invalid_argument("select a branch");
     if (employee.role != Role::Management && employee.role != Role::HR && employee.branch_id != branch_id)
         throw std::invalid_argument("price list is outside the employee's branch");
 
-    std::lock_guard<std::mutex> lock(mtx);
-    using Params = std::tuple<long long>;
-    using Row    = std::tuple<long long, std::string_view, long long, std::string_view, std::string_view, std::string_view>;
+    auto [conn, release] = co_await reader.acquire();
+    cpx::defer _         = release;
+    using Params         = std::tuple<long long>;
+    using Row = std::tuple<long long, std::string_view, long long, std::string_view, std::string_view, std::string_view>;
     cpx::sql::Statement<Params, Row> branch_stmt = {
         R"sql(
             SELECT
@@ -104,12 +109,12 @@ auto ile::Repository::get_branch_price_list(const Employee &employee, long long 
         }
     );
 
-    return price_list;
+    co_return price_list;
 }
 
 auto ile::Repository::publish_branch_prices(
     const Employee &employee, long long branch_id, const std::vector<PriceUpdate> &updates
-) -> void {
+) -> boost::asio::awaitable<void> {
     if (employee.role != Role::Management && (employee.role != Role::BranchLeader || employee.branch_id != branch_id))
         throw std::invalid_argument("only Management or this branch's leader can update prices");
     if (branch_id <= 0 || updates.empty())
@@ -123,7 +128,8 @@ auto ile::Repository::publish_branch_prices(
                 throw std::invalid_argument("each catalog item can only appear once per price update");
     }
 
-    std::lock_guard<std::mutex> lock(mtx);
+    auto [conn, release] = co_await writer.acquire();
+    cpx::defer _         = release;
     conn.begin_transaction();
     try {
         long long previous_price_list_id                       = 0;
@@ -208,4 +214,5 @@ auto ile::Repository::publish_branch_prices(
         conn.cancel();
         throw;
     }
+    co_return;
 }

@@ -88,7 +88,7 @@ auto ile::html::Attendance(const Employee &employee, const Branch &branch, std::
         ),
         face_guide,
         div_<(class_ = "attendance-scan-beam", aria_hidden = "true")>{},
-        time<(id = "attendance-clock", class_ = "camera-time")>{"--:--:--"}
+        time_<(id = "attendance-clock", class_ = "camera-time")>{"--:--:--"}
     );
 
     const auto camera_controls = div_<(class_ = "attendance-camera-controls")>(

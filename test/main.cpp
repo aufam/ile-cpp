@@ -1,13 +1,9 @@
-#include <cstdio>
-#include <cstdlib>
-#include <stdexcept>
-#include <string_view>
-#include <vector>
+#include <boost/asio.hpp>
 
 import ile;
 import fmt;
 
-static auto render_dashboard(ile::Repository &repo, std::string_view page) -> bool {
+static auto render_dashboard(ile::Repository &repo, std::string_view page) -> boost::asio::awaitable<bool> {
     std::string_view nik;
     if (page == "dashboard-staff" || page == "dashboard-branch-staff")
         nik = "001";
@@ -18,11 +14,13 @@ static auto render_dashboard(ile::Repository &repo, std::string_view page) -> bo
     else if (page == "dashboard-hr")
         nik = "004";
     else
-        return false;
+        co_return false;
 
-    const auto        employee = repo.get_employee_by_nik(nik);
-    const ile::Branch branch   = employee.branch_id == 0 ? ile::Branch{} : repo.get_branch(employee.branch_id);
-    const auto        data     = repo.get_dashboard_data(employee);
+    const auto  employee = co_await repo.get_employee_by_nik(nik);
+    ile::Branch branch;
+    if (employee.branch_id != 0)
+        branch = co_await repo.get_branch(employee.branch_id);
+    const auto data = co_await repo.get_dashboard_data(employee);
 
     fmt::println("{}", ile::html::Dashboard(employee, branch));
     switch (employee.role) {
@@ -61,44 +59,48 @@ static auto render_dashboard(ile::Repository &repo, std::string_view page) -> bo
         break;
     }
 
-    return true;
+    co_return true;
 }
 
-static auto render_transaction_page(ile::Repository &repo, std::string_view page) -> bool {
-    const auto employee = repo.get_employee_by_nik("001");
-    const auto branch   = repo.get_branch(employee.branch_id);
+static auto render_transaction_page(ile::Repository &repo, std::string_view page) -> boost::asio::awaitable<bool> {
+    const auto employee = co_await repo.get_employee_by_nik("001");
+    const auto branch   = co_await repo.get_branch(employee.branch_id);
 
     if (page == "transactions") {
-        fmt::println("{}", ile::html::Transactions(employee, branch, repo.get_transactions(employee)));
-        return true;
+        const auto transactions = co_await repo.get_transactions(employee);
+        fmt::println("{}", ile::html::Transactions(employee, branch, transactions));
+        co_return true;
     }
 
     if (page == "transaction-detail") {
-        const auto transactions = repo.get_transactions(employee);
+        const auto transactions = co_await repo.get_transactions(employee);
         if (transactions.empty())
-            return false;
-        const auto transaction = repo.get_transaction(employee, transactions.front().id);
-        fmt::println("{}", ile::html::TransactionDetail(employee, branch, transaction, repo.get_catalog_items()));
-        return true;
+            co_return false;
+        const auto transaction = co_await repo.get_transaction(employee, transactions.front().id);
+        const auto catalog     = co_await repo.get_catalog_items();
+        fmt::println("{}", ile::html::TransactionDetail(employee, branch, transaction, catalog));
+        co_return true;
     }
 
     if (page == "presentation") {
-        fmt::println("{}", ile::html::Presentation(employee, branch, repo.get_presentable_transactions(employee)));
-        return true;
+        const auto transactions = co_await repo.get_presentable_transactions(employee);
+        fmt::println("{}", ile::html::Presentation(employee, branch, transactions));
+        co_return true;
     }
 
     if (page == "customer-presentation") {
-        const auto transactions = repo.get_presentable_transactions(employee);
+        const auto transactions = co_await repo.get_presentable_transactions(employee);
         if (transactions.empty())
-            return false;
-        fmt::println("{}", ile::html::CustomerPresentation(repo.get_transaction(employee, transactions.front().id)));
-        return true;
+            co_return false;
+        const auto transaction = co_await repo.get_transaction(employee, transactions.front().id);
+        fmt::println("{}", ile::html::CustomerPresentation(transaction));
+        co_return true;
     }
 
-    return false;
+    co_return false;
 }
 
-static auto render_prices_page(ile::Repository &repo, std::string_view page) -> bool {
+static auto render_prices_page(ile::Repository &repo, std::string_view page) -> boost::asio::awaitable<bool> {
     std::string_view nik;
     if (page == "prices-staff")
         nik = "001";
@@ -109,48 +111,50 @@ static auto render_prices_page(ile::Repository &repo, std::string_view page) -> 
     else if (page == "prices-hr")
         nik = "004";
     else
-        return false;
+        co_return false;
 
-    const auto employee = repo.get_employee_by_nik(nik);
-    const auto branches = repo.get_price_branches(employee);
+    const auto employee = co_await repo.get_employee_by_nik(nik);
+    const auto branches = co_await repo.get_price_branches(employee);
     if (branches.empty())
-        return false;
+        co_return false;
 
     const auto selected_branch =
         employee.role == ile::Role::Management || employee.role == ile::Role::HR ? branches.front().id : employee.branch_id;
-    const auto price_list = repo.get_branch_price_list(employee, selected_branch);
-    const auto branch     = employee.branch_id == 0 ? ile::Branch{} : repo.get_branch(employee.branch_id);
+    const auto  price_list = co_await repo.get_branch_price_list(employee, selected_branch);
+    ile::Branch branch;
+    if (employee.branch_id != 0)
+        branch = co_await repo.get_branch(employee.branch_id);
 
     fmt::println("{}", ile::html::Prices(employee, branch, branches, price_list));
-    return true;
+    co_return true;
 }
 
-static auto render_attendance_page(ile::Repository &repo, std::string_view page) -> bool {
+static auto render_attendance_page(ile::Repository &repo, std::string_view page) -> boost::asio::awaitable<bool> {
     std::string_view mode;
     if (page == "attendance-checkin")
         mode = "checkin";
     else if (page == "attendance-checkout")
         mode = "checkout";
     else
-        return false;
+        co_return false;
 
-    const auto employee = repo.get_employee_by_nik("001");
-    const auto branch   = repo.get_branch(employee.branch_id);
+    const auto employee = co_await repo.get_employee_by_nik("001");
+    const auto branch   = co_await repo.get_branch(employee.branch_id);
     fmt::println("{}", ile::html::Attendance(employee, branch, mode));
-    return true;
+    co_return true;
 }
 
-static auto exercise_price_workflow(ile::Repository &repo) -> bool {
-    const auto manager  = repo.get_employee_by_nik("003");
-    const auto leader   = repo.get_employee_by_nik("002");
-    const auto branches = repo.get_price_branches(manager);
+static auto exercise_price_workflow(ile::Repository &repo) -> boost::asio::awaitable<bool> {
+    const auto manager  = co_await repo.get_employee_by_nik("003");
+    const auto leader   = co_await repo.get_employee_by_nik("002");
+    const auto branches = co_await repo.get_price_branches(manager);
     if (branches.empty())
         throw std::runtime_error("the price workflow needs at least one branch");
 
     const auto branch_id = leader.branch_id;
     if (branch_id <= 0)
         throw std::runtime_error("the branch leader is not assigned to a branch");
-    auto current = repo.get_branch_price_list(leader, branch_id);
+    auto current = co_await repo.get_branch_price_list(leader, branch_id);
     if (current.items.empty())
         throw std::runtime_error("the price workflow needs seeded catalog prices");
 
@@ -159,8 +163,8 @@ static auto exercise_price_workflow(ile::Repository &repo) -> bool {
     const std::vector<ile::PriceUpdate> leader_updates = {
         {item_id, price + 10}
     };
-    repo.publish_branch_prices(leader, branch_id, leader_updates);
-    current = repo.get_branch_price_list(leader, branch_id);
+    co_await repo.publish_branch_prices(leader, branch_id, leader_updates);
+    current = co_await repo.get_branch_price_list(leader, branch_id);
     if (current.items.empty() || current.items.front().price != price + 10)
         throw std::runtime_error("the branch leader price update was not published");
 
@@ -168,8 +172,8 @@ static auto exercise_price_workflow(ile::Repository &repo) -> bool {
     const std::vector<ile::PriceUpdate> manager_updates = {
         {item_id, price + 10}
     };
-    repo.publish_branch_prices(manager, branch_id, manager_updates);
-    const auto manager_update = repo.get_branch_price_list(manager, branch_id);
+    co_await repo.publish_branch_prices(manager, branch_id, manager_updates);
+    const auto manager_update = co_await repo.get_branch_price_list(manager, branch_id);
     if (manager_update.id == current.id || manager_update.items.front().price != price + 10)
         throw std::runtime_error("the Management price update did not create a new version");
 
@@ -178,42 +182,45 @@ static auto exercise_price_workflow(ile::Repository &repo) -> bool {
         const std::vector<ile::PriceUpdate> unauthorized_updates = {
             {item_id, price + 20}
         };
-        repo.publish_branch_prices(leader, branch_id + 1, unauthorized_updates);
+        co_await repo.publish_branch_prices(leader, branch_id + 1, unauthorized_updates);
     } catch (const std::invalid_argument &) {
         denied = true;
     }
     if (!denied)
         throw std::runtime_error("a branch leader was allowed to update another branch");
 
-    const auto staff = repo.get_employee_by_nik("001");
+    const auto staff = co_await repo.get_employee_by_nik("001");
     denied           = false;
     try {
         const std::vector<ile::PriceUpdate> unauthorized_updates = {
             {item_id, price + 30}
         };
-        repo.publish_branch_prices(staff, branch_id, unauthorized_updates);
+        co_await repo.publish_branch_prices(staff, branch_id, unauthorized_updates);
     } catch (const std::invalid_argument &) {
         denied = true;
     }
     if (!denied)
         throw std::runtime_error("branch staff was allowed to publish prices");
 
-    return true;
+    co_return true;
 }
 
-static auto exercise_transaction_workflow(ile::Repository &repo) -> bool {
-    const auto employee = repo.get_employee_by_nik("001");
-    const auto catalog  = repo.get_catalog_items();
+static auto exercise_transaction_workflow(ile::Repository &repo) -> boost::asio::awaitable<bool> {
+    const auto employee = co_await repo.get_employee_by_nik("001");
+    const auto catalog  = co_await repo.get_catalog_items();
     if (catalog.empty())
         throw std::invalid_argument("the catalog is empty");
 
     const auto transaction_id =
-        repo.create_transaction_draft(employee, 900001, "Workflow smoke test", ile::TransactionType::Purchase);
-    repo.update_transaction_customer(employee, transaction_id, 900001, "Workflow smoke test", ile::TransactionType::Purchase);
-    auto draft = repo.get_transaction(employee, transaction_id);
-    fmt::println("{}", ile::html::TransactionDetail(employee, repo.get_branch(employee.branch_id), draft, catalog));
+        co_await repo.create_transaction_draft(employee, 900001, "Workflow smoke test", ile::TransactionType::Purchase);
+    co_await repo.update_transaction_customer(
+        employee, transaction_id, 900001, "Workflow smoke test", ile::TransactionType::Purchase
+    );
+    auto draft  = co_await repo.get_transaction(employee, transaction_id);
+    auto branch = co_await repo.get_branch(employee.branch_id);
+    fmt::println("{}", ile::html::TransactionDetail(employee, branch, draft, catalog));
 
-    const auto item_id = repo.add_transaction_item(
+    const auto item_id = co_await repo.add_transaction_item(
         employee,
         transaction_id,
         catalog.front().id,
@@ -224,16 +231,16 @@ static auto exercise_transaction_workflow(ile::Repository &repo) -> bool {
         250000,
         "Workflow smoke measurement"
     );
-    repo.update_transaction_photo(
+    co_await repo.update_transaction_photo(
         employee, transaction_id, item_id, ile::MeasurementPhotoKind::Jewelry, "images/appraisal/workflow-jewelry.png"
     );
-    repo.update_transaction_photo(
+    co_await repo.update_transaction_photo(
         employee, transaction_id, item_id, ile::MeasurementPhotoKind::Scale, "images/appraisal/workflow-scale.png"
     );
-    repo.update_transaction_photo(
+    co_await repo.update_transaction_photo(
         employee, transaction_id, item_id, ile::MeasurementPhotoKind::Xrf, "images/appraisal/workflow-xrf.png"
     );
-    repo.update_transaction_item(
+    co_await repo.update_transaction_item(
         employee,
         transaction_id,
         item_id,
@@ -244,24 +251,38 @@ static auto exercise_transaction_workflow(ile::Repository &repo) -> bool {
         260000,
         "Measurement reviewed by another staff member"
     );
-    repo.advance_transaction_to_review(employee, transaction_id);
-    auto review = repo.get_transaction(employee, transaction_id);
+    co_await repo.advance_transaction_to_review(employee, transaction_id);
+    auto review = co_await repo.get_transaction(employee, transaction_id);
     if (review.current_step != 3 || review.items.empty() || review.items.front().xrf_photo.empty())
         throw std::runtime_error("transaction review data did not persist");
-    fmt::println("{}", ile::html::TransactionDetail(employee, repo.get_branch(employee.branch_id), review, catalog));
+    fmt::println("{}", ile::html::TransactionDetail(employee, branch, review, catalog));
 
-    repo.return_transaction_to_measurements(employee, transaction_id);
-    repo.advance_transaction_to_review(employee, transaction_id);
-    repo.submit_transaction(employee, transaction_id);
-    auto submitted = repo.get_transaction(employee, transaction_id);
-    fmt::println("{}", ile::html::TransactionDetail(employee, repo.get_branch(employee.branch_id), submitted, catalog));
-    repo.record_transaction_payment(employee, transaction_id, ile::PaymentMethod::Cash, review.total);
+    co_await repo.return_transaction_to_measurements(employee, transaction_id);
+    co_await repo.advance_transaction_to_review(employee, transaction_id);
+    co_await repo.submit_transaction(employee, transaction_id);
+    auto submitted = co_await repo.get_transaction(employee, transaction_id);
+    fmt::println("{}", ile::html::TransactionDetail(employee, branch, submitted, catalog));
+    co_await repo.record_transaction_payment(employee, transaction_id, ile::PaymentMethod::Cash, review.total);
 
-    const auto completed = repo.get_transaction(employee, transaction_id);
+    const auto completed = co_await repo.get_transaction(employee, transaction_id);
     if (completed.status != ile::TransactionStatus::Completed)
         throw std::runtime_error("transaction workflow did not complete");
     fmt::println("{}", ile::html::CustomerPresentation(completed));
-    return true;
+    co_return true;
+}
+
+static auto render_page(ile::Repository &repo, std::string_view page) -> boost::asio::awaitable<bool> {
+    if (page == "workflow-smoke")
+        co_return co_await exercise_transaction_workflow(repo);
+    if (page == "prices-smoke")
+        co_return co_await exercise_price_workflow(repo);
+    if (co_await render_dashboard(repo, page))
+        co_return true;
+    if (co_await render_transaction_page(repo, page))
+        co_return true;
+    if (co_await render_prices_page(repo, page))
+        co_return true;
+    co_return co_await render_attendance_page(repo, page);
 }
 
 int main(int argc, char **argv) {
@@ -282,15 +303,11 @@ int main(int argc, char **argv) {
         return 2;
     }
 
-    ile::Repository repo = {
-        .conn = ile::Repository::Connection(database_path == nullptr ? "database.db" : database_path),
-        .mtx  = {},
-    };
-
-    const bool rendered = page == "workflow-smoke" ? exercise_transaction_workflow(repo)
-                          : page == "prices-smoke" ? exercise_price_workflow(repo)
-                                                   : render_dashboard(repo, page) || render_transaction_page(repo, page) ||
-                                                         render_prices_page(repo, page) || render_attendance_page(repo, page);
+    ile::Repository         repo{database_path == nullptr ? "database.db" : database_path, 1};
+    boost::asio::io_context context;
+    auto                    rendered_future = boost::asio::co_spawn(context, render_page(repo, page), boost::asio::use_future);
+    context.run();
+    const bool rendered = rendered_future.get();
     if (!rendered) {
         std::fprintf(stderr, "Unknown dashboard role: %s\n", argv[1]);
         return 2;

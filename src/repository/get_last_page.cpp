@@ -1,14 +1,14 @@
 module;
 
-#include <string_view>
-#include <stdexcept>
-#include <mutex>
+#include <boost/asio.hpp>
 
 module ile;
+import cpx;
 import fmt;
 
-auto ile::Repository::get_last_page(std::string_view session_id) -> Page {
-    std::lock_guard<std::mutex> lock(mtx);
+auto ile::Repository::get_last_page(std::string_view session_id) -> boost::asio::awaitable<Page> {
+    auto [conn, release] = co_await reader.acquire();
+    cpx::defer _         = release;
 
     using Params = std::tuple<std::string_view>;
     using Row    = std::tuple<long long>;
@@ -29,5 +29,5 @@ auto ile::Repository::get_last_page(std::string_view session_id) -> Page {
         throw std::invalid_argument("session not found");
 
     auto [page] = row.get();
-    return (Page)page;
+    co_return (Page)page;
 }

@@ -1,15 +1,15 @@
 module;
 
-#include <mutex>
-#include <optional>
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <tuple>
-#include <utility>
-#include <vector>
+#include <boost/asio.hpp>
 
 module ile;
+import cpx;
+
+// just so that clangd not complaining on mac
+static boost::asio::awaitable<void> foo [[maybe_unused]](ile::ConnectionPool &pool) {
+    auto [conn, release] = co_await pool.acquire();
+    cpx::defer _         = release;
+}
 
 static auto require_transaction_operator(const ile::Employee &employee) -> void {
     if ((employee.role != ile::Role::BranchStaff && employee.role != ile::Role::BranchLeader) || employee.branch_id <= 0)
@@ -59,9 +59,10 @@ touch_transaction(ile::Repository::Connection &conn, long long transaction_id, s
     (void)rows;
 }
 
-auto ile::Repository::get_catalog_items() -> std::vector<CatalogItem> {
-    std::lock_guard<std::mutex> lock(mtx);
-    std::vector<CatalogItem>    items;
+auto ile::Repository::get_catalog_items() -> boost::asio::awaitable<std::vector<CatalogItem>> {
+    auto [conn, release]       = co_await reader.acquire();
+    cpx::defer               _ = release;
+    std::vector<CatalogItem> items;
 
     using Params                          = std::tuple<>;
     using Row                             = std::tuple<long long, std::string_view, std::string_view, double>;
@@ -78,13 +79,14 @@ auto ile::Repository::get_catalog_items() -> std::vector<CatalogItem> {
     rows.for_each([&](long long id, std::string_view name, std::string_view variant, double purity) {
         items.push_back({id, std::string(name), std::string(variant), purity});
     });
-    return items;
+    co_return items;
 }
 
 static auto select_transactions(ile::Repository &repo, const ile::Employee &employee, bool presentation_only, bool today_only)
-    -> std::vector<ile::TransactionListItem> {
+    -> boost::asio::awaitable<std::vector<ile::TransactionListItem>> {
     require_transaction_reader(employee);
-    std::lock_guard<std::mutex> lock(repo.mtx);
+    auto [conn, release] = co_await repo.reader.acquire();
+    cpx::defer _         = release;
 
     using Params = std::tuple<long long, long long, long long, long long, long long>;
     using Row    = std::tuple<
@@ -131,7 +133,7 @@ static auto select_transactions(ile::Repository &repo, const ile::Employee &empl
     };
 
     std::vector<ile::TransactionListItem> transactions;
-    auto                                  rows = repo.conn(stmt);
+    auto                                  rows = conn(stmt);
     rows.for_each([&](long long        id,
                       std::string_view number,
                       std::string_view customer,
@@ -155,20 +157,23 @@ static auto select_transactions(ile::Repository &repo, const ile::Employee &empl
             step,
         });
     });
-    return transactions;
+    co_return transactions;
 }
 
-auto ile::Repository::get_transactions(const Employee &employee) -> std::vector<TransactionListItem> {
-    return select_transactions(*this, employee, false, true);
+auto ile::Repository::get_transactions(const Employee &employee) -> boost::asio::awaitable<std::vector<TransactionListItem>> {
+    co_return co_await select_transactions(*this, employee, false, true);
 }
 
-auto ile::Repository::get_presentable_transactions(const Employee &employee) -> std::vector<TransactionListItem> {
-    return select_transactions(*this, employee, true, false);
+auto ile::Repository::get_presentable_transactions(const Employee &employee)
+    -> boost::asio::awaitable<std::vector<TransactionListItem>> {
+    co_return co_await select_transactions(*this, employee, true, false);
 }
 
-auto ile::Repository::get_transaction(const Employee &employee, long long transaction_id) -> TransactionRecord {
+auto ile::Repository::get_transaction(const Employee &employee, long long transaction_id)
+    -> boost::asio::awaitable<TransactionRecord> {
     require_transaction_reader(employee);
-    std::lock_guard<std::mutex> lock(mtx);
+    auto [conn, release] = co_await reader.acquire();
+    cpx::defer _         = release;
 
     using Params = std::tuple<long long, long long, long long, long long>;
     using Row    = std::tuple<
@@ -310,17 +315,18 @@ auto ile::Repository::get_transaction(const Employee &employee, long long transa
         });
     });
 
-    return transaction;
+    co_return transaction;
 }
 
 auto ile::Repository::create_transaction_draft(
     const Employee &employee, long long customer_id, std::string_view customer_name, TransactionType type
-) -> long long {
+) -> boost::asio::awaitable<long long> {
     require_transaction_operator(employee);
     if (customer_name.empty() || customer_name.size() > 160 || customer_id < 0)
         throw std::invalid_argument("enter a valid customer name and customer ID");
 
-    std::lock_guard<std::mutex> lock(mtx);
+    auto [conn, release] = co_await writer.acquire();
+    cpx::defer _         = release;
     conn.begin_transaction();
     try {
         using Params =
@@ -360,7 +366,7 @@ auto ile::Repository::create_transaction_draft(
         insert_rows.next();
 
         conn.commit();
-        return transaction_id;
+        co_return transaction_id;
     } catch (...) {
         conn.cancel();
         throw;
@@ -373,12 +379,13 @@ auto ile::Repository::update_transaction_customer(
     long long        customer_id,
     std::string_view customer_name,
     TransactionType  type
-) -> void {
+) -> boost::asio::awaitable<void> {
     require_transaction_operator(employee);
     if (customer_name.empty() || customer_name.size() > 160 || customer_id < 0)
         throw std::invalid_argument("enter a valid customer name and customer ID");
 
-    std::lock_guard<std::mutex> lock(mtx);
+    auto [conn, release]                  = co_await writer.acquire();
+    cpx::defer _                          = release;
     using Params                          = std::tuple<long long, std::string_view, long long, long long, long long>;
     using Row                             = std::tuple<long long>;
     cpx::sql::Statement<Params, Row> stmt = {
@@ -395,6 +402,7 @@ auto ile::Repository::update_transaction_customer(
         throw std::invalid_argument("draft transaction not found");
     rows.next();
     touch_transaction(conn, transaction_id, employee.nik);
+    co_return;
 }
 
 auto ile::Repository::add_transaction_item(
@@ -407,14 +415,15 @@ auto ile::Repository::add_transaction_item(
     long long        adjustment,
     long long        subtotal,
     std::string_view appraisal_notes
-) -> long long {
+) -> boost::asio::awaitable<long long> {
     require_transaction_operator(employee);
     if (weight_mg <= 0 || subtotal <= 0 || adjustment < 0 || purity < 0 || purity > 1 || appraisal_notes.size() > 1000 ||
         static_cast<long long>(condition) < 0 || static_cast<long long>(condition) > 4)
         throw std::invalid_argument("enter valid measurement results and value");
 
-    std::lock_guard<std::mutex> lock(mtx);
-    using Params = std::
+    auto [conn, release] = co_await writer.acquire();
+    cpx::defer _         = release;
+    using Params         = std::
         tuple<long long, long long, double, long long, long long, long long, std::string_view, long long, long long, long long>;
     using Row                                    = std::tuple<long long>;
     cpx::sql::Statement<Params, Row> insert_stmt = {
@@ -447,7 +456,7 @@ auto ile::Repository::add_transaction_item(
     rows.next();
     refresh_transaction_total(conn, transaction_id);
     touch_transaction(conn, transaction_id, employee.nik);
-    return item_row_id;
+    co_return item_row_id;
 }
 
 auto ile::Repository::update_transaction_item(
@@ -460,14 +469,15 @@ auto ile::Repository::update_transaction_item(
     long long        adjustment,
     long long        subtotal,
     std::string_view appraisal_notes
-) -> void {
+) -> boost::asio::awaitable<void> {
     require_transaction_operator(employee);
     if (weight_mg <= 0 || subtotal <= 0 || adjustment < 0 || purity < 0 || purity > 1 || appraisal_notes.size() > 1000 ||
         static_cast<long long>(condition) < 0 || static_cast<long long>(condition) > 4)
         throw std::invalid_argument("enter valid measurement results and value");
 
-    std::lock_guard<std::mutex> lock(mtx);
-    using Params = std::
+    auto [conn, release] = co_await writer.acquire();
+    cpx::defer _         = release;
+    using Params         = std::
         tuple<long long, double, long long, long long, long long, std::string_view, long long, long long, long long, long long>;
     using Row                             = std::tuple<long long>;
     cpx::sql::Statement<Params, Row> stmt = {
@@ -501,11 +511,14 @@ auto ile::Repository::update_transaction_item(
     rows.next();
     refresh_transaction_total(conn, transaction_id);
     touch_transaction(conn, transaction_id, employee.nik);
+    co_return;
 }
 
-auto ile::Repository::remove_transaction_item(const Employee &employee, long long transaction_id, long long item_id) -> void {
+auto ile::Repository::remove_transaction_item(const Employee &employee, long long transaction_id, long long item_id)
+    -> boost::asio::awaitable<void> {
     require_transaction_operator(employee);
-    std::lock_guard<std::mutex> lock(mtx);
+    auto [conn, release]                  = co_await writer.acquire();
+    cpx::defer _                          = release;
     using Params                          = std::tuple<long long, long long, long long, long long>;
     using Row                             = std::tuple<long long>;
     cpx::sql::Statement<Params, Row> stmt = {
@@ -526,11 +539,14 @@ auto ile::Repository::remove_transaction_item(const Employee &employee, long lon
     rows.next();
     refresh_transaction_total(conn, transaction_id);
     touch_transaction(conn, transaction_id, employee.nik);
+    co_return;
 }
 
-auto ile::Repository::advance_transaction_to_review(const Employee &employee, long long transaction_id) -> void {
+auto ile::Repository::advance_transaction_to_review(const Employee &employee, long long transaction_id)
+    -> boost::asio::awaitable<void> {
     require_transaction_operator(employee);
-    std::lock_guard<std::mutex> lock(mtx);
+    auto [conn, release]                  = co_await writer.acquire();
+    cpx::defer _                          = release;
     using Params                          = std::tuple<std::string_view, long long, long long, long long>;
     using Row                             = std::tuple<long long>;
     cpx::sql::Statement<Params, Row> stmt = {
@@ -548,11 +564,14 @@ auto ile::Repository::advance_transaction_to_review(const Employee &employee, lo
     auto rows = conn(stmt);
     if (rows.is_done())
         throw std::invalid_argument("add at least one measurement before reviewing");
+    co_return;
 }
 
-auto ile::Repository::return_transaction_to_measurements(const Employee &employee, long long transaction_id) -> void {
+auto ile::Repository::return_transaction_to_measurements(const Employee &employee, long long transaction_id)
+    -> boost::asio::awaitable<void> {
     require_transaction_operator(employee);
-    std::lock_guard<std::mutex> lock(mtx);
+    auto [conn, release]                  = co_await writer.acquire();
+    cpx::defer _                          = release;
     using Params                          = std::tuple<std::string_view, long long, long long>;
     using Row                             = std::tuple<long long>;
     cpx::sql::Statement<Params, Row> stmt = {
@@ -569,11 +588,13 @@ auto ile::Repository::return_transaction_to_measurements(const Employee &employe
     auto rows = conn(stmt);
     if (rows.is_done())
         throw std::invalid_argument("reviewable draft transaction not found");
+    co_return;
 }
 
-auto ile::Repository::submit_transaction(const Employee &employee, long long transaction_id) -> void {
+auto ile::Repository::submit_transaction(const Employee &employee, long long transaction_id) -> boost::asio::awaitable<void> {
     require_transaction_operator(employee);
-    std::lock_guard<std::mutex> lock(mtx);
+    auto [conn, release] = co_await writer.acquire();
+    cpx::defer _         = release;
     conn.begin_transaction();
     try {
         using Params                                 = std::tuple<long long, long long, std::string_view, long long, long long>;
@@ -603,16 +624,18 @@ auto ile::Repository::submit_transaction(const Employee &employee, long long tra
         conn.cancel();
         throw;
     }
+    co_return;
 }
 
 auto ile::Repository::record_transaction_payment(
     const Employee &employee, long long transaction_id, PaymentMethod method, long long amount
-) -> void {
+) -> boost::asio::awaitable<void> {
     require_transaction_operator(employee);
     if (amount <= 0 || static_cast<long long>(method) < 0 || static_cast<long long>(method) > 2)
         throw std::invalid_argument("enter a valid payment amount and method");
 
-    std::lock_guard<std::mutex> lock(mtx);
+    auto [conn, release] = co_await writer.acquire();
+    cpx::defer _         = release;
     conn.begin_transaction();
     try {
         using TransactionParams                                                 = std::tuple<long long, long long>;
@@ -666,11 +689,13 @@ auto ile::Repository::record_transaction_payment(
         conn.cancel();
         throw;
     }
+    co_return;
 }
 
-auto ile::Repository::cancel_transaction(const Employee &employee, long long transaction_id) -> void {
+auto ile::Repository::cancel_transaction(const Employee &employee, long long transaction_id) -> boost::asio::awaitable<void> {
     require_transaction_operator(employee);
-    std::lock_guard<std::mutex> lock(mtx);
+    auto [conn, release] = co_await writer.acquire();
+    cpx::defer _         = release;
     conn.begin_transaction();
     try {
         using Params                                 = std::tuple<std::string_view, long long, long long>;
@@ -697,6 +722,7 @@ auto ile::Repository::cancel_transaction(const Employee &employee, long long tra
         conn.cancel();
         throw;
     }
+    co_return;
 }
 
 auto ile::Repository::update_transaction_photo(
@@ -705,7 +731,7 @@ auto ile::Repository::update_transaction_photo(
     long long            transaction_item_id,
     MeasurementPhotoKind kind,
     std::string_view     image_path
-) -> void {
+) -> boost::asio::awaitable<void> {
     require_transaction_operator(employee);
     if (image_path.empty() || !image_path.starts_with("images/appraisal/"))
         throw std::invalid_argument("invalid measurement photo path");
@@ -718,7 +744,8 @@ auto ile::Repository::update_transaction_photo(
     default: throw std::invalid_argument("invalid measurement photo type");
     }
 
-    std::lock_guard<std::mutex> lock(mtx);
+    auto [conn, release]                  = co_await writer.acquire();
+    cpx::defer _                          = release;
     using Params                          = std::tuple<std::string_view, long long, long long, long long, long long>;
     using Row                             = std::tuple<long long>;
     cpx::sql::Statement<Params, Row> stmt = {
@@ -737,4 +764,5 @@ auto ile::Repository::update_transaction_photo(
         throw std::invalid_argument("measurement item not found in an editable draft");
     rows.next();
     touch_transaction(conn, transaction_id, employee.nik);
+    co_return;
 }

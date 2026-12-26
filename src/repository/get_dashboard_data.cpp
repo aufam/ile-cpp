@@ -1,16 +1,19 @@
 module;
 
-#include <algorithm>
-#include <mutex>
-#include <string>
-#include <stdexcept>
-#include <string_view>
-#include <tuple>
+#include <boost/asio.hpp>
 
 module ile;
+import cpx;
 
-auto ile::Repository::get_dashboard_data(const Employee &employee) -> DashboardData {
-    std::lock_guard<std::mutex> lock(mtx);
+// just so that clangd not complaining on mac
+static boost::asio::awaitable<void> foo [[maybe_unused]](ile::ConnectionPool &pool) {
+    auto [conn, release] = co_await pool.acquire();
+    cpx::defer _         = release;
+}
+
+auto ile::Repository::get_dashboard_data(const Employee &employee) -> boost::asio::awaitable<DashboardData> {
+    auto [conn, release] = co_await reader.acquire();
+    cpx::defer _         = release;
 
     const auto role   = static_cast<long long>(employee.role);
     using ScopeParams = std::tuple<long long, std::string_view, long long, long long, long long>;
@@ -189,5 +192,5 @@ auto ile::Repository::get_dashboard_data(const Employee &employee) -> DashboardD
         data.employee_check_in_time = std::move(check_in_time);
     }
 
-    return data;
+    co_return data;
 }

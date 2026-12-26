@@ -1,15 +1,18 @@
 module;
 
+#include <boost/asio.hpp>
 #include <boost/uuid.hpp>
-#include <mutex>
 
 module ile;
+import cpx;
 import fmt;
 
-auto ile::Repository::login(std::string_view employee_identity, std::string_view password) -> std::string {
+auto ile::Repository::login(std::string_view employee_identity, std::string_view password)
+    -> boost::asio::awaitable<std::string> {
     std::string session_id = boost::uuids::to_string(boost::uuids::random_generator{}());
 
-    std::lock_guard<std::mutex> lock(mtx);
+    auto [conn, release] = co_await writer.acquire();
+    cpx::defer _         = release;
 
     using Params = std::tuple<std::string_view, std::string_view, std::string_view, std::string_view>;
     using Row    = std::tuple<long long>;
@@ -37,5 +40,5 @@ auto ile::Repository::login(std::string_view employee_identity, std::string_view
     }
 
     fmt::println("DEBUG login session = {}", session_id);
-    return session_id;
+    co_return session_id;
 }

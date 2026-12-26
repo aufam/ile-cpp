@@ -1,14 +1,19 @@
 module;
 
-#include <string_view>
-#include <optional>
-#include <stdexcept>
-#include <mutex>
+#include <boost/asio.hpp>
 
 module ile;
+import cpx;
 
-auto ile::Repository::get_branch(long long branch_id) -> Branch {
-    std::lock_guard<std::mutex> lock(mtx);
+// just so that clangd not complaining on mac
+static boost::asio::awaitable<void> foo [[maybe_unused]](ile::ConnectionPool &pool) {
+    auto [conn, release] = co_await pool.acquire();
+    cpx::defer _         = release;
+}
+
+auto ile::Repository::get_branch(long long branch_id) -> boost::asio::awaitable<Branch> {
+    auto [conn, release] = co_await reader.acquire();
+    cpx::defer _         = release;
 
     using Params = std::tuple<long long>;
     using Row    = std::tuple<std::string_view, std::optional<long long>, double, double, std::string_view>;
@@ -32,5 +37,5 @@ auto ile::Repository::get_branch(long long branch_id) -> Branch {
     std::tie(b.name, leader_id, b.latitude, b.longitude, b.map) = row.get();
     b.leader_id                                                 = leader_id.value_or(0);
 
-    return b;
+    co_return b;
 }

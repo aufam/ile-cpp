@@ -126,7 +126,7 @@ auto ile::html::App(Page page, const Employee &employee, const Branch &branch, s
                 div_<(class_ = "shell-user")>{
                     span<(class_ = "avatar")>{employee_initials},
                     span<(class_ = "who")>(b<>{employee.name}, span<>{employee_role}),
-                    button<(class_ = "user-menu", type = "button", hx_post = "logout", aria_label = "Keluar")>{"⋯"}
+                    a<(class_ = "user-menu", href = "logout", aria_label = "Keluar")>{"Logout"},
                 }
             ),
         },

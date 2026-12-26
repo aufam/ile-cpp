@@ -1,15 +1,19 @@
 module;
 
-#include <optional>
-#include <stdexcept>
-#include <string_view>
-#include <tuple>
-#include <mutex>
+#include <boost/asio.hpp>
 
 module ile;
+import cpx;
 
-auto ile::Repository::get_employee_by_nik(std::string_view nik) -> Employee {
-    std::lock_guard<std::mutex> lock(mtx);
+// just so that clangd not complaining on mac
+static boost::asio::awaitable<void> foo [[maybe_unused]](ile::ConnectionPool &pool) {
+    auto [conn, release] = co_await pool.acquire();
+    cpx::defer _         = release;
+}
+
+auto ile::Repository::get_employee_by_nik(std::string_view nik) -> boost::asio::awaitable<Employee> {
+    auto [conn, release] = co_await reader.acquire();
+    cpx::defer _         = release;
 
     using Params = std::tuple<std::string_view>;
     using Row    = std::tuple<std::string_view, std::string_view, long long, std::optional<long long>>;
@@ -33,5 +37,5 @@ auto ile::Repository::get_employee_by_nik(std::string_view nik) -> Employee {
     std::tie(employee.nik, employee.name, role, branch_id) = row.get();
     employee.role                                          = static_cast<Role>(role);
     employee.branch_id                                     = branch_id.value_or(0);
-    return employee;
+    co_return employee;
 }

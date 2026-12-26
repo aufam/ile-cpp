@@ -1,12 +1,13 @@
 module;
 
-#include <string_view>
-#include <mutex>
+#include <boost/asio.hpp>
 
 module ile;
+import cpx;
 
-void ile::Repository::logout(std::string_view session_id) {
-    std::lock_guard<std::mutex> lock(mtx);
+auto ile::Repository::logout(std::string_view session_id) -> boost::asio::awaitable<void> {
+    auto [conn, release] = co_await writer.acquire();
+    cpx::defer _         = release;
 
     cpx::sql::Statement<std::tuple<std::string_view>> stmt = {
         R"sql(
@@ -17,4 +18,5 @@ void ile::Repository::logout(std::string_view session_id) {
     };
 
     conn(stmt);
+    co_return;
 }

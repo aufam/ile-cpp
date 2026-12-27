@@ -47,7 +47,7 @@ auto ile::html::Login() -> std::string {
                 button<(class_ = "btn primary block lg", type = "submit")>{"Masuk"},
             },
 
-            p<(class_ = "login-demo-hint")>{"Akun demo: EMP-018, EMP-001, atau EMP-100 · Password: ile-demo"}, // TODO: no demo
+            // p<(class_ = "login-demo-hint")>{"Akun demo: EMP-018, EMP-001, atau EMP-100 · Password: ile-demo"}, // TODO: no demo
 
             div_<(id = "toast-host", class_ = "toast-host", aria_live = "polite")>{}
         ))

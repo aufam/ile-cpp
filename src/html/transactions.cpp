@@ -116,24 +116,24 @@ auto ile::html::form_hidden(std::string field_name, std::string field_value) -> 
 }
 
 auto ile::html::transaction_status_badge(TransactionStatus status) -> std::string {
-    const std::string tone = status == TransactionStatus::Draft       ? "gray"
+    const std::string tone = status == TransactionStatus::Draft        ? "gray"
                              : status == TransactionStatus::InProgress ? "blue"
-                             : status == TransactionStatus::Completed ? "green"
-                                                                      : "red";
+                             : status == TransactionStatus::Completed  ? "green"
+                                                                       : "red";
     return span<>(class_ = "badge " + tone, span<(class_ = "dot")>{}, transaction_status_name(status));
 }
 
 static auto transaction_record_badge(const ile::TransactionRecord &transaction) -> std::string {
     const std::string stage = transaction.status == ile::TransactionStatus::Completed   ? "Completed"
                               : transaction.status == ile::TransactionStatus::Cancelled ? "Cancelled"
-                              : transaction.items.empty()                                ? "Draft"
-                              : !transaction.is_today                                    ? "Expired"
-                                                                                         : "In progress";
+                              : transaction.items.empty()                               ? "Draft"
+                              : !transaction.is_today                                   ? "Expired"
+                                                                                        : "In progress";
     const std::string tone  = stage == "Completed"     ? "green"
                               : stage == "Cancelled"   ? "red"
                               : stage == "Expired"     ? "amber"
                               : stage == "In progress" ? "blue"
-                                                        : "gray";
+                                                       : "gray";
     return span<>(class_ = "badge " + tone, span<(class_ = "dot")>{}, stage);
 }
 
@@ -160,11 +160,10 @@ static auto transaction_history_table(const ile::Employee &employee, const std::
         std::string customer_cell = strong<>{escape_html(transaction.customer_name)};
         if (!transaction.customer_identifier.empty())
             customer_cell += small<(class_ = "table-sub")>{escape_html(transaction.customer_identifier)};
-        const bool may_edit = branch_role && transaction.can_edit;
-        const bool may_show =
-            (branch_role || company_scope) && transaction.item_count > 0 &&
-            (transaction.status == ile::TransactionStatus::Completed ||
-             (transaction.status == ile::TransactionStatus::InProgress && transaction.current_step >= 4));
+        const bool  may_edit = branch_role && transaction.can_edit;
+        const bool  may_show = (branch_role || company_scope) && transaction.item_count > 0 &&
+                               (transaction.status == ile::TransactionStatus::Completed ||
+                                (transaction.status == ile::TransactionStatus::InProgress && transaction.current_step >= 4));
         std::string row_actions;
         if (company_scope && may_show) {
             row_actions += a<>(class_ = "btn primary sm", href = presentation_page_url(transaction.id), "Show");
@@ -394,52 +393,258 @@ auto ile::html::Transactions(
 
 // Shared by the full-page and partial transaction-detail responses.
 namespace ile::html {
-static auto transaction_detail_content(
-    const Employee &employee, const Branch &branch, const TransactionRecord &transaction, const std::vector<CatalogItem> &catalog
-) -> std::string {
-    const auto  transaction_path = transaction_page_url(transaction.id);
-    const bool branch_role = employee.role == Role::BranchStaff || employee.role == Role::BranchLeader;
-    const bool can_edit = branch_role && transaction.is_today && transaction.status != TransactionStatus::Completed &&
-                          transaction.status != TransactionStatus::Cancelled &&
-                          transaction.payment_status == PaymentStatus::Unpaid && transaction.paid_amount == 0;
-    std::string item_cards;
+    static auto transaction_detail_content(
+        const Employee                 &employee,
+        const Branch                   &branch,
+        const TransactionRecord        &transaction,
+        const std::vector<CatalogItem> &catalog
+    ) -> std::string {
+        const auto  transaction_path = transaction_page_url(transaction.id);
+        const bool  branch_role      = employee.role == Role::BranchStaff || employee.role == Role::BranchLeader;
+        const bool  can_edit = branch_role && transaction.is_today && transaction.status != TransactionStatus::Completed &&
+                               transaction.status != TransactionStatus::Cancelled &&
+                               transaction.payment_status == PaymentStatus::Unpaid && transaction.paid_amount == 0;
+        std::string item_cards;
 
-    for (const auto &item : transaction.items) {
-        std::string remove_button;
-        std::string measurement_editor;
-        if (can_edit) {
-            remove_button = form<>(
-                class_  = "inline-form",
-                action  = transaction_path,
-                method  = "post",
-                hx_post = transaction_path,
-                form_hidden("action", "remove-item"),
-                form_hidden("item_id", std::to_string(item.id)),
-                button<(class_ = "btn danger ghost sm", type = "submit")>{"Hapus item"}
-            );
-            measurement_editor = details<(class_ = "transaction-edit-details")>(
-                summary<>{"Ubah hasil pengukuran"},
-                form<>(
-                    class_  = "form-grid transaction-item-edit-form",
+        for (const auto &item : transaction.items) {
+            std::string remove_button;
+            std::string measurement_editor;
+            if (can_edit) {
+                remove_button = form<>(
+                    class_  = "inline-form",
                     action  = transaction_path,
                     method  = "post",
                     hx_post = transaction_path,
-                    form_hidden("action", "update-item"),
+                    form_hidden("action", "remove-item"),
                     form_hidden("item_id", std::to_string(item.id)),
+                    button<(class_ = "btn danger ghost sm", type = "submit")>{"Hapus item"}
+                );
+                measurement_editor = details<(class_ = "transaction-edit-details")>(
+                    summary<>{"Ubah hasil pengukuran"},
+                    form<>(
+                        class_  = "form-grid transaction-item-edit-form",
+                        action  = transaction_path,
+                        method  = "post",
+                        hx_post = transaction_path,
+                        form_hidden("action", "update-item"),
+                        form_hidden("item_id", std::to_string(item.id)),
+                        form_field(
+                            "Berat (gram)",
+                            input<>(
+                                type   = "number",
+                                name   = "weight_grams",
+                                class_ = "input",
+                                min    = "0.001",
+                                step   = "0.001",
+                                value  = weight_grams(item.weight_mg),
+                                required
+                            )
+                        ),
+                        form_field(
+                            "Kadar terukur (%)",
+                            input<>(
+                                type   = "number",
+                                name   = "purity_percent",
+                                class_ = "input",
+                                min    = "0.1",
+                                max    = "100",
+                                step   = "0.1",
+                                value  = std::to_string(item.purity * 100.0),
+                                required
+                            )
+                        ),
+                        form_field(
+                            "Kondisi",
+                            mup::html::select<>(
+                                name   = "condition",
+                                class_ = "select",
+                                option<>((value = "0"), selected = (item.condition == ItemCondition::Standard), "Standar"),
+                                option<>((value = "1"), selected = (item.condition == ItemCondition::Good), "Baik"),
+                                option<>((value = "2"), selected = (item.condition == ItemCondition::Excellent), "Sangat baik"),
+                                option<>((value = "3"), selected = (item.condition == ItemCondition::Damaged), "Rusak"),
+                                option<>((value = "4"), selected = (item.condition == ItemCondition::Incomplete), "Tidak lengkap")
+                            )
+                        ),
+                        form_field(
+                            "Nilai hasil taksiran (Rp)",
+                            input<>(
+                                type   = "number",
+                                name   = "subtotal",
+                                class_ = "input",
+                                min    = "1",
+                                step   = "1000",
+                                value  = std::to_string(item.subtotal),
+                                required
+                            )
+                        ),
+                        form_field(
+                            "Adjustment (IDR)",
+                            input<>(
+                                type   = "number",
+                                name   = "adjustment",
+                                class_ = "input",
+                                min    = "0",
+                                step   = "1000",
+                                value  = std::to_string(item.adjustment)
+                            )
+                        ),
+                        form_field(
+                            "Catatan pengukuran",
+                            textarea<>(
+                                name      = "appraisal_notes",
+                                class_    = "input",
+                                rows      = "3",
+                                maxlength = "1000",
+                                escape_html(item.appraisal_notes)
+                            )
+                        ),
+                        button<(class_ = "btn secondary", type = "submit")>{"Simpan perubahan"}
+                    )
+                );
+            }
+
+            item_cards += article<(class_ = "transaction-measurement-card")>(
+                div_<(class_ = "transaction-measurement-top")>(
+                    div_<>(
+                        span<(class_ = "eyebrow")>{"HASIL PENGUKURAN"},
+                        h3<>{escape_html(item.name)},
+                        p<(class_ = "muted")>{escape_html(item.variant)}
+                    ),
+                    std::move(remove_button)
+                ),
+                div_<(class_ = "transaction-measurement-facts")>(
+                    div_<>(small<>{"Berat"}, strong<>{weight_grams(item.weight_mg) + " g"}),
+                    div_<>(small<>{"Kadar"}, strong<>{format_purity(item.purity)}),
+                    div_<>(small<>{"Kondisi"}, strong<>{condition_name(item.condition)}),
+                    div_<>(small<>{"Nilai taksiran"}, strong<>{format_idr(item.subtotal)})
+                ),
+                item.appraisal_notes.empty() ? std::string{}
+                                             : p<(class_ = "transaction-appraisal-note")>{escape_html(item.appraisal_notes)},
+                render_measurement_photos(item),
+                std::move(measurement_editor)
+            );
+        }
+
+        if (transaction.items.empty() && item_cards.empty())
+            item_cards = div_<(class_ = "empty compact-empty")>(
+                span<(class_ = "icon")>{"◇"},
+                h4<>{"Belum ada hasil pengukuran"},
+                p<>{"Tambahkan setidaknya satu item sebelum mengirim transaksi untuk ditinjau."}
+            );
+
+        std::string catalog_options;
+        for (const auto &item : catalog) {
+            catalog_options += option<>(
+                value = std::to_string(item.id), escape_html(item.name + (item.variant.empty() ? "" : " · " + item.variant))
+            );
+        }
+
+        std::string image_item_options;
+        for (const auto &item : transaction.items) {
+            image_item_options += option<>(
+                value = std::to_string(item.id), escape_html(item.name + (item.variant.empty() ? "" : " · " + item.variant))
+            );
+        }
+
+        std::string     stepper      = "<div class=\"stepper\">";
+        const long long current_step = transaction.status == TransactionStatus::Completed ? 5 : transaction.current_step;
+        const auto      step_label   = [&](int number, std::string label) {
+            const bool        done    = current_step > number;
+            const bool        current = current_step == number;
+            const std::string state   = done ? " done" : current ? " current" : "";
+            stepper += div_<>(class_ = "step" + state, span<(class_ = "idx")>{std::to_string(number)}, std::move(label));
+        };
+        step_label(1, "Customer details");
+        step_label(2, "Appraisal");
+        step_label(3, "Review");
+        step_label(4, "Payment");
+        stepper += "</div>";
+
+        std::string progress_panel;
+        if (can_edit) {
+            const auto customer_form = details<(class_ = "transaction-edit-details", open)>(
+                summary<>{"Customer details"},
+                form<>(
+                    class_  = "form-grid transaction-customer-form",
+                    action  = transaction_path,
+                    method  = "post",
+                    hx_post = transaction_path,
+                    form_hidden("action", "update-customer"),
                     form_field(
-                        "Berat (gram)",
+                        "Customer name",
+                        input<>(
+                            type      = "text",
+                            name      = "customer_name",
+                            value     = escape_html(transaction.customer_name),
+                            maxlength = "160",
+                            required
+                        )
+                    ),
+                    form_field(
+                        "Customer ID (optional)",
+                        input<>(
+                            type        = "text",
+                            name        = "customer_identifier",
+                            value       = escape_html(transaction.customer_identifier),
+                            maxlength   = "100",
+                            placeholder = "National ID, passport, or phone number"
+                        )
+                    ),
+                    form_field(
+                        "How did you hear about us?",
+                        mup::html::select<>(
+                            name   = "customer_source",
+                            class_ = "select",
+                            required,
+                            option<>((value = ""), selected = transaction.customer_source.empty(), "Choose a source"),
+                            option<>((value = "instagram"), selected = (transaction.customer_source == "instagram"), "Instagram"),
+                            option<>((value = "radio"), selected = (transaction.customer_source == "radio"), "Radio")
+                        )
+                    ),
+                    form_field(
+                        "Transaction type",
+                        mup::html::select<>(
+                            name   = "type",
+                            class_ = "select",
+                            option<>(
+                                (value = "0"), selected = (transaction.type == TransactionType::Purchase), "Buy from customer"
+                            ),
+                            option<>((value = "1"), selected = (transaction.type == TransactionType::Sale), "Sell to customer")
+                        )
+                    ),
+                    button<(class_ = "btn secondary", type = "submit")>{"Save customer details"}
+                )
+            );
+
+            const auto measurement_form = form<(class_ = "transaction-form")>(
+                (action = transaction_path, method = "post", hx_post = transaction_path),
+                form_hidden("action", "add-item"),
+                div_<(class_ = "form-section-head")>(
+                    span<(class_ = "form-section-number")>{"1"},
+                    div_<>(
+                        h3<>{"Add an appraisal item"},
+                        p<(class_ = "muted")>{"Record the weight, purity, condition, and estimated value."}
+                    )
+                ),
+                div_<(class_ = "form-grid")>(
+                    form_field(
+                        "Catalog item",
+                        mup::html::select<>(name = "item_id", class_ = "select", required, std::move(catalog_options))
+                    ),
+                    form_field(
+                        "Weight (grams)",
                         input<>(
                             type   = "number",
                             name   = "weight_grams",
                             class_ = "input",
                             min    = "0.001",
                             step   = "0.001",
-                            value  = weight_grams(item.weight_mg),
-                            required
+                            required,
+                            placeholder = "Example: 10.250"
                         )
                     ),
                     form_field(
-                        "Kadar terukur (%)",
+                        "Measured purity (%)",
                         input<>(
                             type   = "number",
                             name   = "purity_percent",
@@ -447,449 +652,239 @@ static auto transaction_detail_content(
                             min    = "0.1",
                             max    = "100",
                             step   = "0.1",
-                            value  = std::to_string(item.purity * 100.0),
-                            required
+                            required,
+                            placeholder = "Example: 91.6"
                         )
                     ),
                     form_field(
-                        "Kondisi",
+                        "Condition",
                         mup::html::select<>(
                             name   = "condition",
                             class_ = "select",
-                            option<>((value = "0"), selected = (item.condition == ItemCondition::Standard), "Standar"),
-                            option<>((value = "1"), selected = (item.condition == ItemCondition::Good), "Baik"),
-                            option<>((value = "2"), selected = (item.condition == ItemCondition::Excellent), "Sangat baik"),
-                            option<>((value = "3"), selected = (item.condition == ItemCondition::Damaged), "Rusak"),
-                            option<>((value = "4"), selected = (item.condition == ItemCondition::Incomplete), "Tidak lengkap")
+                            option<(value = "0")>{"Standard"},
+                            option<(value = "1")>{"Good"},
+                            option<(value = "2")>{"Excellent"},
+                            option<(value = "3")>{"Damaged"},
+                            option<(value = "4")>{"Incomplete"}
                         )
                     ),
                     form_field(
-                        "Nilai hasil taksiran (Rp)",
+                        "Estimated value (IDR)",
                         input<>(
                             type   = "number",
                             name   = "subtotal",
                             class_ = "input",
-                            min    = "1",
+                            // min    = "1000",
                             step   = "1000",
-                            value  = std::to_string(item.subtotal),
+                            required,
+                            placeholder = "Enter the appraisal value"
+                        )
+                    ),
+                    form_field(
+                        "Appraisal notes",
+                        textarea<(
+                            class_      = "input",
+                            name        = "appraisal_notes",
+                            rows        = "3",
+                            maxlength   = "1000",
+                            placeholder = "Notes for the branch team"
+                        )>{}
+                    )
+                ),
+                button<(class_ = "btn primary", type = "submit")>{"Add item"}
+            );
+
+            std::string upload_form;
+            if (!transaction.items.empty()) {
+                upload_form = form<>(
+                    class_      = "transaction-upload-form",
+                    action      = "transactions/photo?id=" + std::to_string(transaction.id),
+                    method      = "post",
+                    hx_post     = "transactions/photo?id=" + std::to_string(transaction.id),
+                    hx_encoding = "multipart/form-data",
+                    enctype     = "multipart/form-data",
+                    form_hidden("action", "upload-photo"),
+                    form_field(
+                        "Link photo to item",
+                        mup::html::select<>(name = "item_id", class_ = "select", required, std::move(image_item_options))
+                    ),
+                    form_field(
+                        "Photo type",
+                        mup::html::select<>(
+                            name   = "photo_kind",
+                            class_ = "select",
+                            option<(value = "0")>{"Jewelry"},
+                            option<(value = "1")>{"Scale"},
+                            option<(value = "2")>{"XRF"}
+                        )
+                    ),
+                    form_field(
+                        "Measurement photo",
+                        input<>(
+                            type   = "file",
+                            name   = "image",
+                            class_ = "input",
+                            accept = "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif",
                             required
                         )
                     ),
-                    form_field(
-                        "Adjustment (IDR)",
-                        input<>(
-                            type   = "number",
-                            name   = "adjustment",
-                            class_ = "input",
-                            min    = "0",
-                            step   = "1000",
-                            value  = std::to_string(item.adjustment)
-                        )
-                    ),
-                    form_field(
-                        "Catatan pengukuran",
-                        textarea<>(
-                            name      = "appraisal_notes",
-                            class_    = "input",
-                            rows      = "3",
-                            maxlength = "1000",
-                            escape_html(item.appraisal_notes)
-                        )
-                    ),
-                    button<(class_ = "btn secondary", type = "submit")>{"Simpan perubahan"}
-                )
-            );
-        }
-
-        item_cards += article<(class_ = "transaction-measurement-card")>(
-            div_<(class_ = "transaction-measurement-top")>(
-                div_<>(
-                    span<(class_ = "eyebrow")>{"HASIL PENGUKURAN"},
-                    h3<>{escape_html(item.name)},
-                    p<(class_ = "muted")>{escape_html(item.variant)}
-                ),
-                std::move(remove_button)
-            ),
-            div_<(class_ = "transaction-measurement-facts")>(
-                div_<>(small<>{"Berat"}, strong<>{weight_grams(item.weight_mg) + " g"}),
-                div_<>(small<>{"Kadar"}, strong<>{format_purity(item.purity)}),
-                div_<>(small<>{"Kondisi"}, strong<>{condition_name(item.condition)}),
-                div_<>(small<>{"Nilai taksiran"}, strong<>{format_idr(item.subtotal)})
-            ),
-            item.appraisal_notes.empty() ? std::string{}
-                                         : p<(class_ = "transaction-appraisal-note")>{escape_html(item.appraisal_notes)},
-            render_measurement_photos(item),
-            std::move(measurement_editor)
-        );
-    }
-
-    if (transaction.items.empty() && item_cards.empty())
-        item_cards = div_<(class_ = "empty compact-empty")>(
-            span<(class_ = "icon")>{"◇"},
-            h4<>{"Belum ada hasil pengukuran"},
-            p<>{"Tambahkan setidaknya satu item sebelum mengirim transaksi untuk ditinjau."}
-        );
-
-    std::string catalog_options;
-    for (const auto &item : catalog) {
-        catalog_options += option<>(
-            value = std::to_string(item.id), escape_html(item.name + (item.variant.empty() ? "" : " · " + item.variant))
-        );
-    }
-
-    std::string image_item_options;
-    for (const auto &item : transaction.items) {
-        image_item_options += option<>(
-            value = std::to_string(item.id), escape_html(item.name + (item.variant.empty() ? "" : " · " + item.variant))
-        );
-    }
-
-    std::string stepper    = "<div class=\"stepper\">";
-    const long long current_step =
-        transaction.status == TransactionStatus::Completed ? 5 : transaction.current_step;
-    const auto  step_label = [&](int number, std::string label) {
-        const bool        done    = current_step > number;
-        const bool        current = current_step == number;
-        const std::string state   = done ? " done" : current ? " current" : "";
-        stepper += div_<>(class_ = "step" + state, span<(class_ = "idx")>{std::to_string(number)}, std::move(label));
-    };
-    step_label(1, "Customer details");
-    step_label(2, "Appraisal");
-    step_label(3, "Review");
-    step_label(4, "Payment");
-    stepper += "</div>";
-
-    std::string progress_panel;
-    if (can_edit) {
-        const auto customer_form = details<(class_ = "transaction-edit-details", open)>(
-            summary<>{"Customer details"},
-            form<>(
-                class_  = "form-grid transaction-customer-form",
-                action  = transaction_path,
-                method  = "post",
-                hx_post = transaction_path,
-                form_hidden("action", "update-customer"),
-                form_field(
-                    "Customer name",
-                    input<>(
-                        type      = "text",
-                        name      = "customer_name",
-                        value     = escape_html(transaction.customer_name),
-                        maxlength = "160",
-                        required
-                    )
-                ),
-                form_field(
-                    "Customer ID (optional)",
-                    input<>(
-                        type        = "text",
-                        name        = "customer_identifier",
-                        value       = escape_html(transaction.customer_identifier),
-                        maxlength   = "100",
-                        placeholder = "National ID, passport, or phone number"
-                    )
-                ),
-                form_field(
-                    "How did you hear about us?",
-                    mup::html::select<>(
-                        name   = "customer_source",
-                        class_ = "select",
-                        required,
-                        option<>((value = ""), selected = transaction.customer_source.empty(), "Choose a source"),
-                        option<>((value = "instagram"), selected = (transaction.customer_source == "instagram"), "Instagram"),
-                        option<>((value = "radio"), selected = (transaction.customer_source == "radio"), "Radio")
-                    )
-                ),
-                form_field(
-                    "Transaction type",
-                    mup::html::select<>(
-                        name   = "type",
-                        class_ = "select",
-                        option<>((value = "0"), selected = (transaction.type == TransactionType::Purchase), "Buy from customer"),
-                        option<>((value = "1"), selected = (transaction.type == TransactionType::Sale), "Sell to customer")
-                    )
-                ),
-                button<(class_ = "btn secondary", type = "submit")>{"Save customer details"}
-            )
-        );
-
-        const auto measurement_form = form<(class_ = "transaction-form")>(
-            (action = transaction_path, method = "post", hx_post = transaction_path),
-            form_hidden("action", "add-item"),
-            div_<(class_ = "form-section-head")>(
-                span<(class_ = "form-section-number")>{"1"},
-                div_<>(
-                    h3<>{"Add an appraisal item"},
-                    p<(class_ = "muted")>{"Record the weight, purity, condition, and estimated value."}
-                )
-            ),
-            div_<(class_ = "form-grid")>(
-                form_field(
-                    "Catalog item",
-                    mup::html::select<>(name = "item_id", class_ = "select", required, std::move(catalog_options))
-                ),
-                form_field(
-                    "Weight (grams)",
-                    input<>(
-                        type   = "number",
-                        name   = "weight_grams",
-                        class_ = "input",
-                        min    = "0.001",
-                        step   = "0.001",
-                        required,
-                        placeholder = "Example: 10.250"
-                    )
-                ),
-                form_field(
-                    "Measured purity (%)",
-                    input<>(
-                        type   = "number",
-                        name   = "purity_percent",
-                        class_ = "input",
-                        min    = "0.1",
-                        max    = "100",
-                        step   = "0.1",
-                        required,
-                        placeholder = "Example: 91.6"
-                    )
-                ),
-                form_field(
-                    "Condition",
-                    mup::html::select<>(
-                        name   = "condition",
-                        class_ = "select",
-                        option<(value = "0")>{"Standard"},
-                        option<(value = "1")>{"Good"},
-                        option<(value = "2")>{"Excellent"},
-                        option<(value = "3")>{"Damaged"},
-                        option<(value = "4")>{"Incomplete"}
-                    )
-                ),
-                form_field(
-                    "Estimated value (IDR)",
-                    input<>(
-                        type   = "number",
-                        name   = "subtotal",
-                        class_ = "input",
-                        min    = "1",
-                        step   = "1000",
-                        required,
-                        placeholder = "Enter the appraisal value"
-                    )
-                ),
-                form_field(
-                    "Appraisal notes",
-                    textarea<(
-                        class_      = "input",
-                        name        = "appraisal_notes",
-                        rows        = "3",
-                        maxlength   = "1000",
-                        placeholder = "Notes for the branch team"
-                    )>{}
-                )
-            ),
-            button<(class_ = "btn primary", type = "submit")>{"Add item"}
-        );
-
-        std::string upload_form;
-        if (!transaction.items.empty()) {
-            upload_form = form<>(
-                class_      = "transaction-upload-form",
-                action      = "/transactions/photo?id=" + std::to_string(transaction.id),
-                method      = "post",
-                hx_post     = "/transactions/photo?id=" + std::to_string(transaction.id),
-                hx_encoding = "multipart/form-data",
-                enctype     = "multipart/form-data",
-                form_hidden("action", "upload-photo"),
-                form_field(
-                    "Link photo to item",
-                    mup::html::select<>(name = "item_id", class_ = "select", required, std::move(image_item_options))
-                ),
-                form_field(
-                    "Photo type",
-                    mup::html::select<>(
-                        name   = "photo_kind",
-                        class_ = "select",
-                        option<(value = "0")>{"Jewelry"},
-                        option<(value = "1")>{"Scale"},
-                        option<(value = "2")>{"XRF"}
-                    )
-                ),
-                form_field(
-                    "Measurement photo",
-                    input<>(
-                        type   = "file",
-                        name   = "image",
-                        class_ = "input",
-                        accept = "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif",
-                        required
-                    )
-                ),
-                button<(class_ = "btn secondary", type = "submit")>{"Upload photo"}
-            );
-        }
-
-        std::string workflow_actions;
-        if ((transaction.status == TransactionStatus::Draft || transaction.status == TransactionStatus::InProgress) &&
-            !transaction.items.empty()) {
-            if (transaction.current_step <= 2) {
-                workflow_actions = form<>(
-                    class_  = "form-actions transaction-continue",
-                    action  = transaction_path,
-                    method  = "post",
-                    hx_post = transaction_path,
-                    form_hidden("action", "review"),
-                    button<(class_ = "btn primary", type = "submit")>{"Mark ready for presentation"}
-                );
-            } else if (transaction.current_step == 3) {
-                workflow_actions = div_<(class_ = "form-actions transaction-continue")>(
-                    form<>(
-                        action  = transaction_path,
-                        method  = "post",
-                        hx_post = transaction_path,
-                        form_hidden("action", "measurements"),
-                        button<(class_ = "btn secondary", type = "submit")>{"← Back to appraisal"}
-                    ),
-                    form<>(
-                        action  = transaction_path,
-                        method  = "post",
-                        hx_post = transaction_path,
-                        form_hidden("action", "submit"),
-                        button<(class_ = "btn primary", type = "submit")>{"Confirm appraisal"}
-                    )
+                    button<(class_ = "btn secondary", type = "submit")>{"Upload photo"}
                 );
             }
-        }
-        if (transaction.status == TransactionStatus::InProgress && transaction.current_step >= 4) {
-            const auto outstanding = std::max(0LL, transaction.total - transaction.paid_amount);
-            if (outstanding > 0) {
-                workflow_actions += section<(class_ = "card pad transaction-payment-panel")>(
-                    div_<(class_ = "transaction-panel-heading")>(
-                        span<(class_ = "eyebrow")>{"FINAL PAYMENT"},
-                        h3<>{"Complete this transaction"},
-                        p<>{"Record the full remaining balance; partial payment is not available."}
-                    ),
-                    div_<(class_ = "detail-summary")>(
-                        div_<>(small<>{"Total"}, strong<>{format_idr(transaction.total)}),
-                        div_<>(small<>{"Paid"}, strong<>{format_idr(transaction.paid_amount)}),
-                        div_<>(small<>{"Amount due"}, strong<>{format_idr(outstanding)})
-                    ),
-                    form<>(
-                        class_  = "form-grid transaction-payment-form",
+
+            std::string workflow_actions;
+            if ((transaction.status == TransactionStatus::Draft || transaction.status == TransactionStatus::InProgress) &&
+                !transaction.items.empty()) {
+                if (transaction.current_step <= 2) {
+                    workflow_actions = form<>(
+                        class_  = "form-actions transaction-continue",
                         action  = transaction_path,
                         method  = "post",
                         hx_post = transaction_path,
-                        form_hidden("action", "payment"),
-                        form_field(
-                            "Payment method",
-                            mup::html::select<>(
-                                name   = "method",
-                                class_ = "select",
-                                option<(value = "0")>{"Cash"},
-                                option<(value = "1")>{"Bank transfer"},
-                                option<(value = "2")>{"Other"}
-                            )
+                        form_hidden("action", "review"),
+                        button<(class_ = "btn primary", type = "submit")>{"Mark ready for presentation"}
+                    );
+                } else if (transaction.current_step == 3) {
+                    workflow_actions = div_<(class_ = "form-actions transaction-continue")>(
+                        form<>(
+                            action  = transaction_path,
+                            method  = "post",
+                            hx_post = transaction_path,
+                            form_hidden("action", "measurements"),
+                            button<(class_ = "btn secondary", type = "submit")>{"← Back to appraisal"}
                         ),
-                        button<(class_ = "btn primary", type = "submit")>{"Record full payment"}
-                    )
-                );
+                        form<>(
+                            action  = transaction_path,
+                            method  = "post",
+                            hx_post = transaction_path,
+                            form_hidden("action", "submit"),
+                            button<(class_ = "btn primary", type = "submit")>{"Confirm appraisal"}
+                        )
+                    );
+                }
             }
-        }
+            if (transaction.status == TransactionStatus::InProgress && transaction.current_step >= 4) {
+                const auto outstanding = std::max(0LL, transaction.total - transaction.paid_amount);
+                if (outstanding > 0) {
+                    workflow_actions += section<(class_ = "card pad transaction-payment-panel")>(
+                        div_<(class_ = "transaction-panel-heading")>(
+                            span<(class_ = "eyebrow")>{"FINAL PAYMENT"},
+                            h3<>{"Complete this transaction"},
+                            p<>{"Record the full remaining balance; partial payment is not available."}
+                        ),
+                        div_<(class_ = "detail-summary")>(
+                            div_<>(small<>{"Total"}, strong<>{format_idr(transaction.total)}),
+                            div_<>(small<>{"Paid"}, strong<>{format_idr(transaction.paid_amount)}),
+                            div_<>(small<>{"Amount due"}, strong<>{format_idr(outstanding)})
+                        ),
+                        form<>(
+                            class_  = "form-grid transaction-payment-form",
+                            action  = transaction_path,
+                            method  = "post",
+                            hx_post = transaction_path,
+                            form_hidden("action", "payment"),
+                            form_field(
+                                "Payment method",
+                                mup::html::select<>(
+                                    name   = "method",
+                                    class_ = "select",
+                                    option<(value = "0")>{"Cash"},
+                                    option<(value = "1")>{"Bank transfer"},
+                                    option<(value = "2")>{"Other"}
+                                )
+                            ),
+                            button<(class_ = "btn primary", type = "submit")>{"Record full payment"}
+                        )
+                    );
+                }
+            }
 
-        progress_panel = div_<(class_ = "grid two transaction-stage-grid")>(
-            section<(class_ = "card pad")>(customer_form, div_<(class_ = "divider")>{}, measurement_form),
-            section<(class_ = "card pad")>(
+            progress_panel = div_<(class_ = "grid two transaction-stage-grid")>(
+                section<(class_ = "card pad")>(customer_form, div_<(class_ = "divider")>{}, measurement_form),
+                section<(class_ = "card pad")>(
+                    div_<(class_ = "transaction-panel-heading")>(
+                        span<(class_ = "eyebrow")>{"BUKTI VISUAL"},
+                        h3<>{"Foto pengukuran"},
+                        p<>{
+                            "Unggah foto perhiasan, timbangan, atau XRF. Mengunggah ulang jenis foto yang sama akan menggantinya."
+                        }
+                    ),
+                    std::move(upload_form),
+                    div_<(class_ = "transaction-photo-list")>{std::move(item_cards)},
+                    std::move(workflow_actions)
+                )
+            );
+        } else if (transaction.status == TransactionStatus::Draft || transaction.status == TransactionStatus::InProgress) {
+            const auto state_title = transaction.is_today ? "Read-only transaction" : "Expired transaction";
+            const auto state_note  = !transaction.is_today
+                                         ? "This transaction is from an earlier day and can no longer be changed."
+                                     : !branch_role ? "Only Branch Staff and Branch Leaders can edit this transaction."
+                                                    : "Payment has started; this transaction can no longer be edited.";
+            progress_panel         = section<(class_ = "card pad")>(
                 div_<(class_ = "transaction-panel-heading")>(
-                    span<(class_ = "eyebrow")>{"BUKTI VISUAL"},
-                    h3<>{"Foto pengukuran"},
-                    p<>{"Unggah foto perhiasan, timbangan, atau XRF. Mengunggah ulang jenis foto yang sama akan menggantinya."}
+                    span<(class_ = "eyebrow")>{transaction.is_today ? "READ ONLY" : "EXPIRED"}, h3<>{state_title}, p<>{state_note}
                 ),
-                std::move(upload_form),
-                div_<(class_ = "transaction-photo-list")>{std::move(item_cards)},
-                std::move(workflow_actions)
-            )
-        );
-    } else if (transaction.status == TransactionStatus::Draft || transaction.status == TransactionStatus::InProgress) {
-        const auto state_title = transaction.is_today ? "Read-only transaction" : "Expired transaction";
-        const auto state_note  = !transaction.is_today
-                                     ? "This transaction is from an earlier day and can no longer be changed."
-                                     : !branch_role
-                                           ? "Only Branch Staff and Branch Leaders can edit this transaction."
-                                           : "Payment has started; this transaction can no longer be edited.";
-        progress_panel = section<(class_ = "card pad")>(
-            div_<(class_ = "transaction-panel-heading")>(
-                span<(class_ = "eyebrow")>{transaction.is_today ? "READ ONLY" : "EXPIRED"},
-                h3<>{state_title},
-                p<>{state_note}
-            ),
-            div_<(class_ = "transaction-measurement-list")>{std::move(item_cards)}
-        );
-    } else if (transaction.status == TransactionStatus::Completed) {
-        progress_panel = section<(class_ = "card pad transaction-complete-panel")>(
-            div_<(class_ = "success-hero")>(
+                div_<(class_ = "transaction-measurement-list")>{std::move(item_cards)}
+            );
+        } else if (transaction.status == TransactionStatus::Completed) {
+            progress_panel = section<(class_ = "card pad transaction-complete-panel")>(div_<(class_ = "success-hero")>(
                 div_<(class_ = "mark")>{"✓"},
                 h3<>{"Transaction completed"},
                 p<>{"Full payment is recorded. Customer presentation is available."}
-            )
-        );
-    } else if (transaction.status == TransactionStatus::Cancelled) {
-        progress_panel = section<(class_ = "card pad")>(div_<(class_ = "empty")>(
-            span<(class_ = "icon")>{"×"}, h3<>{"Transaction cancelled"}, p<>{"This transaction can no longer be edited."}
-        ));
-    }
+            ));
+        } else if (transaction.status == TransactionStatus::Cancelled) {
+            progress_panel = section<(class_ = "card pad")>(div_<(class_ = "empty")>(
+                span<(class_ = "icon")>{"×"}, h3<>{"Transaction cancelled"}, p<>{"This transaction can no longer be edited."}
+            ));
+        }
 
-    std::string present_link;
-    if (!transaction.items.empty() &&
-        (transaction.status == TransactionStatus::Completed ||
-         (transaction.status == TransactionStatus::InProgress && transaction.current_step >= 4))) {
-        const auto presentation_url = presentation_page_url(transaction.id);
-        present_link = a<>((class_ = "btn secondary"), (href = presentation_url), "Show customer presentation");
-    }
+        std::string present_link;
+        if (!transaction.items.empty() &&
+            (transaction.status == TransactionStatus::Completed ||
+             (transaction.status == TransactionStatus::InProgress && transaction.current_step >= 4))) {
+            const auto presentation_url = presentation_page_url(transaction.id);
+            present_link = a<>((class_ = "btn secondary"), (href = presentation_url), "Show customer presentation");
+        }
 
-    const auto content = div_<>(
-        div_<(class_ = "page-title-row")>(
-            div_<>(
-                a<(class_ = "back-link", href = "transactions")>{"← Semua transaksi"},
-                span<(class_ = "eyebrow")>{escape_html(transaction.transaction_number)},
-                h2<(class_ = "page-heading")>{escape_html(transaction.customer_name)},
-                p<(class_ = "page-lead")>{
-                    transaction_type_name(transaction.type) + " · " +
-                    escape_html(branch.name.empty() ? transaction.branch_name : branch.name)
-                }
+        const auto content = div_<>(
+            div_<(class_ = "page-title-row")>(
+                div_<>(
+                    a<(class_ = "back-link", href = "transactions")>{"← Semua transaksi"},
+                    span<(class_ = "eyebrow")>{escape_html(transaction.transaction_number)},
+                    h2<(class_ = "page-heading")>{escape_html(transaction.customer_name)},
+                    p<(class_ = "page-lead")>{
+                        transaction_type_name(transaction.type) + " · " +
+                        escape_html(branch.name.empty() ? transaction.branch_name : branch.name)
+                    }
+                ),
+                div_<(class_ = "action-row")>(transaction_record_badge(transaction), std::move(present_link))
             ),
-            div_<(class_ = "action-row")>(
-                transaction_record_badge(transaction), std::move(present_link)
-            )
-        ),
-        stepper,
-        section<(class_ = "card pad transaction-overview-card")>(div_<(class_ = "detail-summary")>(
-            div_<>(small<>{"Nomor transaksi"}, strong<>{escape_html(transaction.transaction_number)}),
-            div_<>(small<>{"Tanggal"}, strong<>{escape_html(transaction.transaction_date)}),
-            div_<>(small<>{"Pelanggan"}, strong<>{escape_html(transaction.customer_name)}),
-            div_<>(small<>{"Nilai saat ini"}, strong<>{format_idr(transaction.total)})
-        )),
-        progress_panel
-    );
+            stepper,
+            section<(class_ = "card pad transaction-overview-card")>(div_<(class_ = "detail-summary")>(
+                div_<>(small<>{"Nomor transaksi"}, strong<>{escape_html(transaction.transaction_number)}),
+                div_<>(small<>{"Tanggal"}, strong<>{escape_html(transaction.transaction_date)}),
+                div_<>(small<>{"Pelanggan"}, strong<>{escape_html(transaction.customer_name)}),
+                div_<>(small<>{"Nilai saat ini"}, strong<>{format_idr(transaction.total)})
+            )),
+            progress_panel
+        );
 
-    return content;
-}
+        return content;
+    }
 } // namespace ile::html
 
 auto ile::html::TransactionDetail(
     const Employee &employee, const Branch &branch, const TransactionRecord &transaction, const std::vector<CatalogItem> &catalog
 ) -> std::string {
-    const auto content = div_<>(
-        id = "transaction-detail-content", transaction_detail_content(employee, branch, transaction, catalog)
-    );
+    const auto content =
+        div_<>(id = "transaction-detail-content", transaction_detail_content(employee, branch, transaction, catalog));
     return App(Page::Transactions, employee, branch, content);
 }
 
 auto ile::html::TransactionDetailPartial(
     const Employee &employee, const Branch &branch, const TransactionRecord &transaction, const std::vector<CatalogItem> &catalog
 ) -> std::string {
-    return hx_partial<(id = "transaction-detail-content")>{
-        transaction_detail_content(employee, branch, transaction, catalog)
-    };
+    return hx_partial<(id = "transaction-detail-content")>{transaction_detail_content(employee, branch, transaction, catalog)};
 }
 
 auto ile::html::Presentation(const Employee &employee, const Branch &branch, const std::vector<TransactionListItem> &transactions)

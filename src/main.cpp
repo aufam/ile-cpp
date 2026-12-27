@@ -2,20 +2,53 @@
 #include <boost/beast.hpp>
 #include <boost/url.hpp>
 #include <boost/uuid.hpp>
-#include <algorithm>
-#include <cmath>
 #include <filesystem>
 #include <iostream>
-#include <limits>
-#include <optional>
-#include <unordered_map>
 
 import brb;
 import brb.static_files;
 import brb.multipart;
 import cpx;
-import fmt;
 import ile;
+
+template <typename... Ts>
+void bind_params(boost::urls::params_view params, std::tuple<cpx::TagFor<Ts &, cpx::Tag>...> tpl) {
+    cpx::tuple_for_each(tpl, [&](auto &t) {
+        const cpx::Tag &tag   = t.tag;
+        auto           &value = t.value;
+
+        bool has_key = params.count(tag.key);
+        if (!has_key && tag.skipmissing)
+            return;
+        if (!has_key)
+            throw std::invalid_argument("missing required params `" + std::string(tag.key) + "`");
+
+        using T  = std::decay_t<decltype(value)>;
+        auto str = params.get_or(tag.key, "");
+        if constexpr (std::is_same_v<bool, T>) {
+            if (str == "true")
+                value = true;
+            else if (str == "false")
+                value = false;
+            else
+                throw std::invalid_argument("invalid boolean value for `" + std::string(tag.key) + "`");
+        } else if constexpr (std::is_floating_point_v<T>) {
+            value = (T)std::stod(std::string(str));
+        } else if constexpr (std::is_integral_v<T>) {
+            value = (T)std::stoll(std::string(str));
+        } else if constexpr (std::is_same_v<T, std::string>) {
+            value = std::string(str);
+        }
+    });
+}
+
+template <typename... Ts>
+void bind_params(std::string_view raw, std::tuple<cpx::TagFor<Ts &, cpx::Tag>...> tpl) {
+    const auto form = boost::urls::parse_query(raw);
+    if (!form)
+        throw std::invalid_argument("failed to parse form: " + form.error().message());
+    bind_params(*form, tpl);
+}
 
 int main() {
     boost::asio::io_context io;
@@ -45,7 +78,8 @@ int main() {
     };
 
     const auto static_files = brb::middlewares::static_files{
-        .dir = "static",
+        .dir           = "static",
+        .last_modified = true,
     };
 
     const auto form_urlencoded = brb::middlewares::require_content_type{
@@ -155,20 +189,20 @@ int main() {
                     static_cast<ile::TransactionType>(std::stoll(type_value))
                 );
             } else if (action == "add-item" || action == "update-item") {
-                const auto weight_text  = std::string(request->get_or("weight_grams", ""));
-                const auto purity_text  = std::string(request->get_or("purity_percent", ""));
-                const auto condition    = std::stoll(std::string(request->get_or("condition", "0")));
-                const auto subtotal     = std::stoll(std::string(request->get_or("subtotal", "0")));
-                const auto adjustment   = std::stoll(std::string(request->get_or("adjustment", "0")));
-                const auto notes        = request->get_or("appraisal_notes", "");
+                const auto  weight_text = std::string(request->get_or("weight_grams", ""));
+                const auto  purity_text = std::string(request->get_or("purity_percent", ""));
+                const auto  condition   = std::stoll(std::string(request->get_or("condition", "0")));
+                const auto  subtotal    = std::stoll(std::string(request->get_or("subtotal", "0")));
+                const auto  adjustment  = std::stoll(std::string(request->get_or("adjustment", "0")));
+                const auto  notes       = request->get_or("appraisal_notes", "");
                 std::size_t weight_used = 0;
                 std::size_t purity_used = 0;
                 const auto  weight      = std::stod(weight_text, &weight_used);
                 const auto  purity      = std::stod(purity_text, &purity_used);
                 if (weight_used != weight_text.size() || purity_used != purity_text.size() || !std::isfinite(weight) ||
                     !std::isfinite(purity) || weight <= 0 ||
-                    weight > static_cast<double>(std::numeric_limits<long long>::max()) / 1000.0 ||
-                    purity < 0.1 || purity > 100.0 || condition < 0 || condition > 4)
+                    weight > static_cast<double>(std::numeric_limits<long long>::max()) / 1000.0 || purity < 0.1 ||
+                    purity > 100.0 || condition < 0 || condition > 4)
                     throw std::invalid_argument("enter valid weight, purity, and condition values");
                 const auto weight_mg = static_cast<long long>(std::llround(weight * 1000.0));
                 if (weight_mg <= 0)
@@ -216,10 +250,7 @@ int main() {
                     throw std::invalid_argument("choose a valid payment method");
                 const auto current = co_await repo.get_transaction(employee, transaction_id);
                 co_await repo.record_transaction_payment(
-                    employee,
-                    transaction_id,
-                    static_cast<ile::PaymentMethod>(method),
-                    current.total - current.paid_amount
+                    employee, transaction_id, static_cast<ile::PaymentMethod>(method), current.total - current.paid_amount
                 );
             } else if (action == "cancel") {
                 co_await repo.cancel_transaction(employee, transaction_id);
@@ -231,7 +262,7 @@ int main() {
                 co_return co_await c.redirect("/transactions?id=" + std::to_string(transaction_id));
 
             const auto updated = co_await repo.get_transaction(employee, transaction_id);
-            const auto branch = employee.branch_id == 0 ? ile::Branch{} : co_await repo.get_branch(employee.branch_id);
+            const auto branch  = employee.branch_id == 0 ? ile::Branch{} : co_await repo.get_branch(employee.branch_id);
             const auto catalog = co_await repo.get_catalog_items();
             co_await c.HTML(ile::html::TransactionDetailPartial(employee, branch, updated, catalog));
             co_return;
@@ -296,7 +327,7 @@ int main() {
     });
 
     engine.POST("/transactions/photo", form_multipart, session, [&](brb::Context &c) -> brb::awaitable<void> {
-        const auto id_value = std::string(c.url.params().get_or("id", ""));
+        const auto id_value       = std::string(c.url.params().get_or("id", ""));
         const auto transaction_id = std::stoll(id_value);
         if (transaction_id <= 0)
             throw std::invalid_argument("choose a valid transaction");
@@ -309,11 +340,11 @@ int main() {
             current.paid_amount != 0)
             throw std::invalid_argument("only today's unpaid transactions can be edited");
 
-        brb::multipart::Reader reader(c);
+        brb::multipart::Reader                       reader(c);
         std::unordered_map<std::string, std::string> fields;
-        std::string image_path;
-        std::string image_file;
-        cpx::defer cleanup_image = [&]() {
+        std::string                                  image_path;
+        std::string                                  image_file;
+        cpx::defer                                   cleanup_image = [&]() {
             if (!image_file.empty()) {
                 std::error_code error;
                 std::filesystem::remove(image_file, error);
@@ -324,7 +355,7 @@ int main() {
             if (!part_value)
                 break;
 
-            auto &part = *part_value;
+            auto &part                               = *part_value;
             const auto [disposition, name, filename] = part.disposition();
             (void)disposition;
             if (name != "image") {
@@ -352,8 +383,8 @@ int main() {
                 throw std::invalid_argument("upload a JPEG, PNG, WebP, HEIC, or HEIF image");
 
             const auto filename_id = boost::uuids::to_string(boost::uuids::random_generator()());
-            image_file = "static/images/appraisal/" + filename_id + extension;
-            image_path = "images/appraisal/" + filename_id + extension;
+            image_file             = "static/images/appraisal/" + filename_id + extension;
+            image_path             = "images/appraisal/" + filename_id + extension;
             std::filesystem::create_directories("static/images/appraisal");
             auto saved_file = part.body_file(image_file);
             if (std::filesystem::file_size(image_file) > 10 * 1024 * 1024) {
@@ -623,7 +654,7 @@ int main() {
 
     const auto run_opts = brb::Engine::run_opts{
         .host                 = "0.0.0.0",
-        .port                 = 3000,
+        .port                 = 7004,
         .cancellation_signals = {SIGINT, SIGTERM},
     };
     boost::asio::co_spawn(io, engine.run(run_opts), boost::asio::detached);

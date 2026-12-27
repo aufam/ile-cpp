@@ -92,11 +92,11 @@ auto ile::html::navigation_links(Page page, Role role, bool customer_entry_activ
             span<(class_ = "nav-icon")>{"＋"},
             span<(class_ = "nav-label-long")>{"Add Customer"},
         };
-        links += navigation(Page::Presentation, page == Page::Presentation);
+        // links += navigation(Page::Presentation, page == Page::Presentation);
     }
 
-    links += navigation(Page::Prices, page == Page::Prices);
     links += navigation(Page::Transactions, page == Page::Transactions && !customer_entry_active);
+    links += navigation(Page::Prices, page == Page::Prices);
     if (role == Role::Management || role == Role::HR)
         links += navigation(Page::Employees, page == Page::Employees);
 

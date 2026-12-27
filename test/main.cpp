@@ -3,6 +3,46 @@
 import ile;
 import fmt;
 
+// Fill dashboard placeholders with their live partials so test output is a usable static preview.
+static auto inject_dashboard_partial(std::string &page, std::string_view id, std::string_view partial) -> void {
+    const auto partial_content_start = partial.find('>');
+    const auto partial_content_end   = partial.rfind("</hx-partial>");
+    const auto id_position           = page.find("id=\"" + std::string(id) + "\"");
+    if (partial_content_start == std::string_view::npos || partial_content_end == std::string_view::npos ||
+        id_position == std::string::npos)
+        throw std::runtime_error("dashboard preview could not locate its partial placeholder");
+
+    const auto opening_tag_end = page.find('>', id_position);
+    if (opening_tag_end == std::string::npos)
+        throw std::runtime_error("dashboard preview contains an incomplete placeholder");
+
+    std::size_t depth  = 1;
+    auto        cursor = opening_tag_end + 1;
+    while (depth > 0) {
+        const auto next_open  = page.find("<div", cursor);
+        const auto next_close = page.find("</div>", cursor);
+        if (next_close == std::string::npos)
+            throw std::runtime_error("dashboard preview contains an unclosed placeholder");
+        if (next_open != std::string::npos && next_open < next_close) {
+            ++depth;
+            cursor = next_open + 4;
+            continue;
+        }
+
+        --depth;
+        if (depth == 0) {
+            page.replace(
+                opening_tag_end + 1,
+                next_close - opening_tag_end - 1,
+                partial.data() + partial_content_start + 1,
+                partial_content_end - partial_content_start - 1
+            );
+            return;
+        }
+        cursor = next_close + 6;
+    }
+}
+
 static auto render_dashboard(ile::Repository &repo, std::string_view page) -> boost::asio::awaitable<bool> {
     std::string_view nik;
     if (page == "dashboard-staff" || page == "dashboard-branch-staff")
@@ -22,53 +62,94 @@ static auto render_dashboard(ile::Repository &repo, std::string_view page) -> bo
         branch = co_await repo.get_branch(employee.branch_id);
     const auto data = co_await repo.get_dashboard_data(employee);
 
-    fmt::println("{}", ile::html::Dashboard(employee, branch));
+    auto dashboard = ile::html::Dashboard(employee, branch);
     switch (employee.role) {
     case ile::Role::BranchStaff:
-        fmt::println("{}", ile::html::MyTransactions(data.transactions_today));
-        fmt::println("{}", ile::html::MyPurchases(data.purchases_today, data.purchase_total_today));
-        fmt::println("{}", ile::html::MySales(data.sales_today, data.sale_total_today));
-        fmt::println("{}", ile::html::MyQueue(data.pending_transactions_today));
-        fmt::println("{}", ile::html::TransactionActivity(data.transaction_activity));
-        fmt::println("{}", ile::html::PersonalAttendance(data.employee_checked_in, data.employee_check_in_time));
+        inject_dashboard_partial(dashboard, "my-transactions", ile::html::MyTransactions(data.transactions_today));
+        inject_dashboard_partial(
+            dashboard, "my-purchases", ile::html::MyPurchases(data.purchases_today, data.purchase_total_today)
+        );
+        inject_dashboard_partial(dashboard, "my-sales", ile::html::MySales(data.sales_today, data.sale_total_today));
+        inject_dashboard_partial(dashboard, "my-queue", ile::html::MyQueue(data.pending_transactions_today));
+        inject_dashboard_partial(dashboard, "transaction-activity", ile::html::TransactionActivity(data.transaction_activity));
         break;
     case ile::Role::BranchLeader:
-        fmt::println("{}", ile::html::TotalTransactions(data.transactions_today));
-        fmt::println("{}", ile::html::PurchaseSummary(data.purchases_today, data.purchase_total_today));
-        fmt::println("{}", ile::html::SaleSummary(data.sales_today, data.sale_total_today));
-        fmt::println("{}", ile::html::PendingTransactions(data.pending_transactions_today));
-        fmt::println("{}", ile::html::TransactionActivity(data.transaction_activity));
-        fmt::println("{}", ile::html::AttendanceSummary(data.present_employees, data.scheduled_employees, data.late_checkins));
+        inject_dashboard_partial(dashboard, "total-transactions", ile::html::TotalTransactions(data.transactions_today));
+        inject_dashboard_partial(
+            dashboard, "purchase-summary", ile::html::PurchaseSummary(data.purchases_today, data.purchase_total_today)
+        );
+        inject_dashboard_partial(dashboard, "sale-summary", ile::html::SaleSummary(data.sales_today, data.sale_total_today));
+        inject_dashboard_partial(
+            dashboard, "pending-transactions", ile::html::PendingTransactions(data.pending_transactions_today)
+        );
+        inject_dashboard_partial(dashboard, "transaction-activity", ile::html::TransactionActivity(data.transaction_activity));
         break;
     case ile::Role::Management:
-        fmt::println("{}", ile::html::TotalTransactions(data.transactions_today));
-        fmt::println("{}", ile::html::ActiveBranches(data.active_branches, data.total_branches));
-        fmt::println("{}", ile::html::PurchaseSummary(data.purchases_today, data.purchase_total_today));
-        fmt::println("{}", ile::html::SaleSummary(data.sales_today, data.sale_total_today));
-        fmt::println("{}", ile::html::PendingTransactions(data.pending_transactions_today));
-        fmt::println("{}", ile::html::TransactionActivity(data.transaction_activity));
-        fmt::println("{}", ile::html::AttendanceSummary(data.present_employees, data.scheduled_employees, data.late_checkins));
-        break;
     case ile::Role::HR:
-        fmt::println("{}", ile::html::TotalEmployees(data.total_employees));
-        fmt::println("{}", ile::html::PresentEmployees(data.present_employees, data.scheduled_employees));
-        fmt::println("{}", ile::html::LateCheckIns(data.late_checkins));
-        fmt::println("{}", ile::html::MissingCheckIns(data.missing_checkins));
-        fmt::println("{}", ile::html::AttendanceActivity(data.attendance_activity));
-        fmt::println("{}", ile::html::AttendanceSummary(data.present_employees, data.scheduled_employees, data.late_checkins));
+        inject_dashboard_partial(dashboard, "total-transactions", ile::html::TotalTransactions(data.transactions_today));
+        inject_dashboard_partial(
+            dashboard, "active-branches", ile::html::ActiveBranches(data.active_branches, data.total_branches)
+        );
+        inject_dashboard_partial(
+            dashboard, "purchase-summary", ile::html::PurchaseSummary(data.purchases_today, data.purchase_total_today)
+        );
+        inject_dashboard_partial(dashboard, "sale-summary", ile::html::SaleSummary(data.sales_today, data.sale_total_today));
+        inject_dashboard_partial(
+            dashboard, "pending-transactions", ile::html::PendingTransactions(data.pending_transactions_today)
+        );
+        inject_dashboard_partial(dashboard, "transaction-activity", ile::html::TransactionActivity(data.transaction_activity));
         break;
     }
+    fmt::println("{}", dashboard);
 
     co_return true;
 }
 
 static auto render_transaction_page(ile::Repository &repo, std::string_view page) -> boost::asio::awaitable<bool> {
+    if (page == "add-customer") {
+        const auto employee = co_await repo.get_employee_by_nik("001");
+        const auto branch   = co_await repo.get_branch(employee.branch_id);
+        fmt::println("{}", ile::html::AddCustomer(employee, branch));
+        co_return true;
+    }
+
+    if (page == "transactions-hr") {
+        const auto        employee     = co_await repo.get_employee_by_nik("004");
+        const auto        transactions = co_await repo.get_transactions(employee);
+        const auto        branches     = co_await repo.get_price_branches(employee);
+        const ile::Branch branch{};
+        fmt::println("{}", ile::html::Transactions(employee, branch, transactions, ile::TransactionFilters{}, branches));
+        co_return true;
+    }
+    if (page == "transactions-management") {
+        const auto        employee     = co_await repo.get_employee_by_nik("003");
+        const auto        transactions = co_await repo.get_transactions(employee);
+        const auto        branches     = co_await repo.get_price_branches(employee);
+        const ile::Branch branch{};
+        fmt::println("{}", ile::html::Transactions(employee, branch, transactions, ile::TransactionFilters{}, branches));
+        co_return true;
+    }
+
     const auto employee = co_await repo.get_employee_by_nik("001");
     const auto branch   = co_await repo.get_branch(employee.branch_id);
 
+    if (page == "transactions-filter") {
+        ile::TransactionFilters filters;
+        filters.date_from       = "2000-01-01";
+        filters.date_to         = "2099-12-31";
+        filters.appraiser       = "Lisa";
+        filters.customer_name   = "Maya";
+        filters.item_name       = "Gold";
+        filters.type            = 0;
+        const auto transactions = co_await repo.get_transactions(employee, filters);
+        fmt::println("{}", ile::html::TransactionHistoryPartial(employee, transactions));
+        co_return true;
+    }
+
     if (page == "transactions") {
         const auto transactions = co_await repo.get_transactions(employee);
-        fmt::println("{}", ile::html::Transactions(employee, branch, transactions));
+        const auto branches     = co_await repo.get_price_branches(employee);
+        fmt::println("{}", ile::html::Transactions(employee, branch, transactions, ile::TransactionFilters{}, branches));
         co_return true;
     }
 
@@ -98,6 +179,64 @@ static auto render_transaction_page(ile::Repository &repo, std::string_view page
     }
 
     co_return false;
+}
+
+static auto render_employee_management(ile::Repository &repo, std::string_view page) -> boost::asio::awaitable<bool> {
+    std::string_view nik;
+    if (page == "employees-management")
+        nik = "003";
+    else if (page == "employees-hr")
+        nik = "004";
+    else if (page == "employees-head-office")
+        nik = "003";
+    else
+        co_return false;
+
+    const auto employee        = co_await repo.get_employee_by_nik(nik);
+    const auto data            = co_await repo.get_employee_admin_data(employee);
+    const auto selected_branch = page == "employees-head-office" || data.branches.empty() ? 0LL : data.branches.front().id;
+    fmt::println("{}", ile::html::EmployeeManagement(employee, ile::Branch{}, data, selected_branch));
+    co_return true;
+}
+
+static auto exercise_employee_workflow(ile::Repository &repo) -> boost::asio::awaitable<bool> {
+    const auto manager  = co_await repo.get_employee_by_nik("003");
+    const auto branches = co_await repo.get_price_branches(manager);
+    if (branches.empty())
+        throw std::runtime_error("the employee workflow needs at least one branch");
+
+    const auto employee_count = (co_await repo.get_employee_admin_data(manager)).employees.size();
+    const auto test_nik       = "SMOKE-" + std::to_string(employee_count);
+    co_await repo.add_employee(
+        manager, test_nik, "Employee Workflow Test", "temporary-password", ile::Role::BranchStaff, branches.front().id, 0
+    );
+
+    auto      data            = co_await repo.get_employee_admin_data(manager);
+    long long new_employee_id = 0;
+    for (const auto &employee : data.employees)
+        if (employee.nik == test_nik)
+            new_employee_id = employee.id;
+    if (new_employee_id <= 0)
+        throw std::runtime_error("new employee was not added to the employee list");
+
+    co_await repo.change_employee_role(manager, new_employee_id, ile::Role::HR, 0);
+    co_await repo.remove_employee(manager, new_employee_id);
+    data                = co_await repo.get_employee_admin_data(manager);
+    bool inactive_found = false;
+    for (const auto &employee : data.employees)
+        inactive_found |= employee.id == new_employee_id && !employee.active && employee.role == ile::Role::HR;
+    if (!inactive_found)
+        throw std::runtime_error("employee removal did not deactivate the account");
+
+    co_await repo.restore_employee(manager, new_employee_id);
+    data              = co_await repo.get_employee_admin_data(manager);
+    bool active_found = false;
+    for (const auto &employee : data.employees)
+        active_found |= employee.id == new_employee_id && employee.active;
+    if (!active_found || data.recent_changes.size() < 4)
+        throw std::runtime_error("employee reactivation or change history did not persist");
+
+    co_return true;
 }
 
 static auto render_prices_page(ile::Repository &repo, std::string_view page) -> boost::asio::awaitable<bool> {
@@ -177,6 +316,16 @@ static auto exercise_price_workflow(ile::Repository &repo) -> boost::asio::await
     if (manager_update.id == current.id || manager_update.items.front().price != price + 10)
         throw std::runtime_error("the Management price update did not create a new version");
 
+    const auto                          hr         = co_await repo.get_employee_by_nik("004");
+    const auto                          hr_price   = manager_update.items.front().price;
+    const std::vector<ile::PriceUpdate> hr_updates = {
+        {item_id, hr_price + 10}
+    };
+    co_await repo.publish_branch_prices(hr, branch_id, hr_updates);
+    const auto hr_update = co_await repo.get_branch_price_list(hr, branch_id);
+    if (hr_update.id == manager_update.id || hr_update.items.front().price != hr_price + 10)
+        throw std::runtime_error("HR could not publish a company-wide price update");
+
     bool denied = false;
     try {
         const std::vector<ile::PriceUpdate> unauthorized_updates = {
@@ -211,10 +360,11 @@ static auto exercise_transaction_workflow(ile::Repository &repo) -> boost::asio:
     if (catalog.empty())
         throw std::invalid_argument("the catalog is empty");
 
-    const auto transaction_id =
-        co_await repo.create_transaction_draft(employee, 900001, "Workflow smoke test", ile::TransactionType::Purchase);
+    const auto transaction_id = co_await repo.create_transaction_draft(
+        employee, "workflow-900001", "Workflow smoke test", "instagram", ile::TransactionType::Purchase
+    );
     co_await repo.update_transaction_customer(
-        employee, transaction_id, 900001, "Workflow smoke test", ile::TransactionType::Purchase
+        employee, transaction_id, "workflow-900001", "Workflow smoke test", "instagram", ile::TransactionType::Purchase
     );
     auto draft  = co_await repo.get_transaction(employee, transaction_id);
     auto branch = co_await repo.get_branch(employee.branch_id);
@@ -267,6 +417,30 @@ static auto exercise_transaction_workflow(ile::Repository &repo) -> boost::asio:
     const auto completed = co_await repo.get_transaction(employee, transaction_id);
     if (completed.status != ile::TransactionStatus::Completed)
         throw std::runtime_error("transaction workflow did not complete");
+    const auto completed_html = ile::html::TransactionDetail(employee, branch, completed, catalog);
+    if (completed_html.find("transaction-customer-form") != std::string::npos ||
+        completed_html.find("transaction-item-edit-form") != std::string::npos ||
+        completed_html.find("transaction-payment-form") != std::string::npos)
+        throw std::runtime_error("completed transaction detail still exposes editing or payment controls");
+
+    const auto history = co_await repo.get_transactions(employee);
+    const auto entry   = std::find_if(history.begin(), history.end(), [&](const ile::TransactionListItem &item) {
+        return item.id == transaction_id;
+    });
+    if (entry == history.end() || entry->can_edit)
+        throw std::runtime_error("completed transaction history still allows editing");
+
+    bool edit_denied = false;
+    try {
+        co_await repo.update_transaction_customer(
+            employee, transaction_id, "workflow-900001", "Changed after payment", "instagram", ile::TransactionType::Purchase
+        );
+    } catch (const std::invalid_argument &) {
+        edit_denied = true;
+    }
+    if (!edit_denied)
+        throw std::runtime_error("Repository allowed customer edits after payment completion");
+
     fmt::println("{}", ile::html::CustomerPresentation(completed));
     co_return true;
 }
@@ -276,9 +450,13 @@ static auto render_page(ile::Repository &repo, std::string_view page) -> boost::
         co_return co_await exercise_transaction_workflow(repo);
     if (page == "prices-smoke")
         co_return co_await exercise_price_workflow(repo);
+    if (page == "employees-smoke")
+        co_return co_await exercise_employee_workflow(repo);
     if (co_await render_dashboard(repo, page))
         co_return true;
     if (co_await render_transaction_page(repo, page))
+        co_return true;
+    if (co_await render_employee_management(repo, page))
         co_return true;
     if (co_await render_prices_page(repo, page))
         co_return true;
@@ -290,7 +468,11 @@ int main(int argc, char **argv) {
         std::fprintf(
             stderr,
             "Usage: test dashboard-{staff|leader|management|hr} | transactions | transaction-detail | presentation | "
-            "customer-presentation | prices-{staff|leader|management|hr} | attendance-{checkin|checkout} | "
+            "customer-presentation | add-customer | transactions-filter | transactions-hr | "
+            "transactions-management | "
+            "employees-{management|hr|head-office} | employees-smoke | "
+            "prices-{staff|leader|management|hr} | "
+            "attendance-{checkin|checkout} | "
             "prices-smoke | workflow-smoke\n"
         );
         return 2;
@@ -298,7 +480,7 @@ int main(int argc, char **argv) {
 
     const auto  page          = std::string_view(argv[1]);
     const auto *database_path = std::getenv("ILE_DATABASE_PATH");
-    if ((page == "workflow-smoke" || page == "prices-smoke") && database_path == nullptr) {
+    if ((page == "workflow-smoke" || page == "prices-smoke" || page == "employees-smoke") && database_path == nullptr) {
         std::fprintf(stderr, "workflow smoke tests require ILE_DATABASE_PATH to point to a disposable database copy\n");
         return 2;
     }

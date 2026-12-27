@@ -697,15 +697,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 .topbar-branch strong { font-size: 11.5px; }
 .topbar-branch small { font-size: 10px; color: var(--ink-500); }
 .branch-avatar { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--blue-050); color: var(--blue-700); font-size: 9px; font-weight: 800; }
-.mobile-role-badge {
-  display: none; align-items: center; gap: 6px; padding: 6px 9px;
-  border: 1px solid var(--blue-100); border-radius: 999px;
-  background: var(--blue-050); color: var(--blue-800);
-  font-size: 10px; font-weight: 800; white-space: nowrap;
-}
-.app-shell[data-role="Branch Leader"] .mobile-role-badge { background: var(--success-bg); border-color: #c6ead5; color: var(--success); }
-.app-shell[data-role="Management"] .mobile-role-badge { background: #e9edf8; border-color: #d3d9ee; color: #394d86; }
-.app-shell[data-role="HR"] .mobile-role-badge { background: #f0eafb; border-color: #dfd4f4; color: #7757a7; }
 .mobile-menu { display: none; }
 .mobile-menu-toggle { list-style: none; }
 .mobile-menu-toggle::-webkit-details-marker { display: none; }
@@ -720,6 +711,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 .mobile-drawer-branch strong { font-size: 12px; }
 .mobile-drawer-nav { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 3px; overflow-y: auto; }
 .mobile-drawer-nav .nav-label-long { display: block; }
+.mobile-drawer-user { margin: auto 0 0; padding: 12px 4px 4px; border-top: 1px solid rgba(255,255,255,.18); }
 .header-avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--blue-100); color: var(--blue-800); font-weight: 800; font-size: 11px; }
 .icon-button { position: relative; width: 38px; height: 38px; display: inline-grid; place-items: center; border: 1px solid var(--line); background: #fff; color: var(--ink-700); border-radius: 11px; cursor: pointer; font-size: 18px; }
 .notification-count { position: absolute; right: -5px; top: -5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; display: grid; place-items: center; background: var(--danger); color: white; font-size: 9px; font-weight: 800; border: 2px solid #fff; }
@@ -735,6 +727,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 .sync-hero p { font-size: 11.5px; margin-top: 2px; }
 .sync-hero > .pill { margin-left: auto; }
 .dashboard-stats { margin-bottom: 17px; }
+.dashboard-heading-line { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.dashboard-role-badge { flex: none; font-size: 9px; }
 .dashboard-scope-note {
   display: flex; align-items: center; gap: 10px;
   padding: 11px 14px; margin: 0 0 14px;
@@ -760,6 +754,16 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
   background: linear-gradient(180deg, transparent 0 78%, #edf2f6 78% 79%, transparent 79%),
               repeating-linear-gradient(90deg, #f2f5f8 0 8%, transparent 8% 14%);
 }
+.dashboard-workflow-card { overflow: hidden; }
+.dashboard-shortcut-list { display: grid; gap: 8px; padding: 0 20px 18px; }
+.dashboard-shortcut { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: #fff; color: var(--ink-900); }
+.dashboard-shortcut:hover { border-color: var(--blue-200); background: var(--blue-050); }
+.dashboard-shortcut > span:nth-child(2) { flex: 1; min-width: 0; }
+.dashboard-shortcut strong, .dashboard-shortcut small { display: block; }
+.dashboard-shortcut strong { font-size: 11px; }
+.dashboard-shortcut small { margin-top: 2px; color: var(--ink-500); font-size: 9px; }
+.dashboard-shortcut-icon { width: 30px; height: 30px; display: grid; flex: none; place-items: center; border-radius: 9px; background: var(--blue-050); color: var(--blue-700); font-size: 15px; font-weight: 800; }
+.dashboard-shortcut-arrow { color: var(--blue-600); font-size: 16px; }
 .stat-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .stat-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: var(--blue-700); background: var(--blue-050); font-size: 15px; }
 .stat-card.gold .stat-icon { background: #fbf4df; color: var(--gold-600); }
@@ -872,8 +876,19 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 .transaction-filters { padding-bottom: 14px; }
 .transaction-filters .field { min-width: 140px; }
 .transaction-filters .search-field { min-width: 230px; }
-.transaction-table { min-width: 920px !important; }
+.transaction-table { min-width: 1040px !important; }
 .transaction-table tr.click { cursor: pointer; }
+.transaction-row-actions { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+.transaction-row-actions .btn { min-height: 30px; padding: 4px 9px; font-size: 10px; }
+.transaction-history-filters { padding: 15px 20px; border-bottom: 1px solid var(--line); background: #fbfcfe; }
+.transaction-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; align-items: end; }
+.transaction-filter-grid .field { min-width: 0; }
+.transaction-filter-grid .input, .transaction-filter-grid .select { min-height: 38px; }
+.transaction-filter-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; }
+.transaction-filter-footer small { color: var(--ink-500); font-size: 10px; }
+.add-customer-card { max-width: 980px; }
+.add-customer-card .transaction-create-form { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.add-customer-card .transaction-create-form .btn { justify-self: start; }
 .transaction-progress-meta { display: block; margin-top: 4px; color: var(--ink-500); font-size: 10px; white-space: nowrap; }
 .transaction-overview-stats { margin: 14px 0; }
 .transaction-overview-stats .stat-card { min-height: 96px; padding: 14px 16px; }
@@ -1334,9 +1349,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
   }
   .page { padding-bottom: 80px; }
   .topbar-branch { display: none; }
-  .topbar { gap: 9px; padding-left: 70px; z-index: 70; }
+  .topbar { gap: 9px; padding-left: 70px; z-index: 70; justify-content: flex-end; }
+  .topbar > .spacer { display: none; }
+  .topbar-heading { margin-left: auto; align-items: flex-end; text-align: right; }
   .topbar h1 { font-size: 16px; }
-  .mobile-role-badge { display: inline-flex; }
   .topbar .sub { max-width: 220px; }
   .page-title-row { align-items: flex-start; }
   .page-title-row > .btn, .page-title-row > .action-row { flex: none; }
@@ -1402,7 +1418,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 .app-shell[data-role="Management"] .role-management-only.performance-scope-filters,
 .app-shell[data-role="Branch Leader"] .role-leader-only.calendar-scope-filters,
 .app-shell[data-role="Branch Leader"] .role-leader-only.performance-scope-filters { display: flex !important; }
-.app-shell[data-role="Management"] .role-branch-only { display: none !important; }
+.app-shell[data-role="Management"] .role-branch-only,
+.app-shell[data-role="HR"] .role-branch-only { display: none !important; }
 .app-shell[data-role="Branch Staff"] .role-leader-only,
 .app-shell[data-role="Branch Staff"] .role-management-only,
 .app-shell[data-role="Branch Staff"] .role-price-editor { display: none !important; }
@@ -1476,6 +1493,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 .app-shell[data-role="Management"] .role-leader-only,
 .app-shell[data-role="Management"] .role-branch-only,
 .app-shell[data-role="Management"] .role-presenter-only { display: none !important; }
+.app-shell[data-role="HR"] .role-leader-only,
+.app-shell[data-role="HR"] .role-branch-only,
+.app-shell[data-role="HR"] .role-presenter-only { display: none !important; }
 .app-shell[data-role="Management"] .role-management-only { display: block !important; }
 .app-shell[data-role="Management"] button.role-management-only,
 .app-shell[data-role="Management"] a.role-management-only,
@@ -1488,6 +1508,22 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 .employee-registration-form h3 { font-size: 13px; margin-bottom: 12px; }
 .employee-registration-form .form-grid { align-items: end; }
 .employee-registration-form .form-grid .btn { align-self: end; }
+.employee-management-page { display: grid; gap: 16px; }
+.employee-management-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.employee-management-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: end; gap: 12px; }
+.employee-management-form .field { min-width: 0; }
+.employee-management-form .btn { min-height: 40px; }
+.employee-changes-card, .employee-directory-card { overflow: hidden; }
+.employee-changes-table { min-width: 670px !important; }
+.employee-directory-table { min-width: 920px !important; }
+.employee-branch-filter { display: flex; align-items: end; gap: 8px; }
+.employee-branch-filter .field { min-width: 170px; }
+.employee-branch-filter .select { min-height: 36px; }
+.employee-role-form { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(130px, 1fr) auto; align-items: center; gap: 6px; }
+.employee-role-form .select { min-width: 0; min-height: 34px; padding: 5px 25px 5px 8px; font-size: 10px; }
+.employee-account-form { display: flex; justify-content: flex-end; }
+.employee-self-note { white-space: nowrap; font-size: 10px; }
+.employee-admin-message { padding: 10px 13px; border: 1px solid var(--blue-100); border-radius: 10px; background: var(--blue-050); color: var(--blue-800); font-size: 11px; }
 .employee-admin-actions { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
 .employee-admin-actions h4 { font-size: 11px; margin-bottom: 8px; }
 .employee-admin-actions form { display: grid; grid-template-columns: minmax(160px,1fr) auto; gap: 8px; align-items: end; margin-bottom: 9px; }
@@ -1665,4 +1701,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
   .attendance-camera-stage { min-height: 0; }
   .attendance-camera-controls .btn { flex: 1; }
   .attendance-identity-card .identity-person { flex-wrap: wrap; }
+}
+
+@media (max-width: 900px) {
+  .employee-management-overview { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .employee-role-form { grid-template-columns: 1fr; }
+  .employee-branch-filter { width: 100%; }
+  .employee-branch-filter .field { flex: 1; }
 }

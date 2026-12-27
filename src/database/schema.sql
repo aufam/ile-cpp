@@ -24,7 +24,20 @@ CREATE TABLE employees (
     face_embedding  BLOB NOT NULL,
     role            INTEGER NOT NULL,
     branch_id       INTEGER REFERENCES branches(id), -- null means management
-    salary          INTEGER NOT NULL
+    salary          INTEGER NOT NULL,
+    is_active       INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
+);
+
+CREATE TABLE employee_changes (
+    id            INTEGER PRIMARY KEY,
+    actor_id      INTEGER REFERENCES employees(id) ON DELETE SET NULL,
+    actor_name    TEXT NOT NULL,
+    employee_id   INTEGER REFERENCES employees(id) ON DELETE SET NULL,
+    employee_nik  TEXT NOT NULL,
+    employee_name TEXT NOT NULL,
+    action        TEXT NOT NULL CHECK (action IN ('Added', 'Role changed', 'Removed', 'Reactivated')),
+    details       TEXT NOT NULL DEFAULT '',
+    created_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
 /*
@@ -85,7 +98,9 @@ CREATE TABLE transactions (
     id                 INTEGER PRIMARY KEY,
     branch_id          INTEGER NOT NULL REFERENCES branches(id),
     employee_id        INTEGER NOT NULL REFERENCES employees(id),
-    customer_id        INTEGER NOT NULL,
+    customer_id        INTEGER NOT NULL DEFAULT 0,
+    customer_identifier TEXT NOT NULL DEFAULT '',
+    customer_source    TEXT NOT NULL DEFAULT '' CHECK (customer_source IN ('', 'instagram', 'radio')),
     customer_name      TEXT NOT NULL,
     type               INTEGER NOT NULL CHECK (type BETWEEN 0 AND 1),
     status             INTEGER NOT NULL DEFAULT 0 CHECK (status BETWEEN 0 AND 3),
@@ -151,6 +166,9 @@ CREATE TABLE attendances (
 
 CREATE INDEX idx_employees_branch
     ON employees(branch_id);
+
+CREATE INDEX idx_employee_changes_created
+    ON employee_changes(created_at DESC, id DESC);
 
 CREATE INDEX idx_sessions_employee
     ON sessions(employee_id);

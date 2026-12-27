@@ -20,10 +20,10 @@ auto ile::Repository::get_employee(std::string_view session_id) -> boost::asio::
 
     cpx::sql::Statement<Params, Row> stmt = {
         R"sql(
-            select e.nik, e.name, e.role, e.branch_id
-            from sessions s
-            join employees e on e.id = s.employee_id
-            where s.session_id = ?
+             select e.nik, e.name, e.role, e.branch_id
+             from sessions s
+             join employees e on e.id = s.employee_id
+             where s.session_id = ? AND e.is_active = 1
         )sql",
         {session_id},
     };

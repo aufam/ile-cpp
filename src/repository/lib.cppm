@@ -69,6 +69,22 @@ export namespace ile {
         boost::asio::awaitable<Employee> get_employee_by_nik(std::string_view nik);
         boost::asio::awaitable<Branch>   get_branch(long long branch_id);
 
+        // Employee management page (Management and HR).
+        boost::asio::awaitable<EmployeeAdminData> get_employee_admin_data(const Employee &actor);
+        boost::asio::awaitable<void>              add_employee(
+            const Employee  &actor,
+            std::string_view nik,
+            std::string_view name,
+            std::string_view password,
+            Role             role,
+            long long        branch_id,
+            long long        salary
+        );
+        boost::asio::awaitable<void>
+        change_employee_role(const Employee &actor, long long employee_id, Role role, long long branch_id);
+        boost::asio::awaitable<void> remove_employee(const Employee &actor, long long employee_id);
+        boost::asio::awaitable<void> restore_employee(const Employee &actor, long long employee_id);
+
         // Dashboard page
         boost::asio::awaitable<DashboardData> get_dashboard_data(const Employee &employee);
 
@@ -84,8 +100,11 @@ export namespace ile {
         // Transactions page data
         boost::asio::awaitable<std::vector<CatalogItem>> get_catalog_items();
 
-        /// Returns today's transactions within the employee's branch, or organization-wide for Management.
+        /// Returns today's transactions within the employee's scope; Management and HR see all branches.
         boost::asio::awaitable<std::vector<TransactionListItem>> get_transactions(const Employee &employee);
+        /// Returns filtered history, defaulting to today's transactions when no dates are supplied.
+        boost::asio::awaitable<std::vector<TransactionListItem>>
+        get_transactions(const Employee &employee, const TransactionFilters &filters);
 
         /// Loads a transaction only when the employee can view its branch.
         boost::asio::awaitable<TransactionRecord> get_transaction(const Employee &employee, long long transaction_id);
@@ -93,15 +112,20 @@ export namespace ile {
         // Shared draft/appraisal workflow (Branch Staff and Branch Leader).
         /// Creates a draft assigned to the employee's branch.
         boost::asio::awaitable<long long> create_transaction_draft(
-            const Employee &employee, long long customer_id, std::string_view customer_name, TransactionType type
+            const Employee  &employee,
+            std::string_view customer_identifier,
+            std::string_view customer_name,
+            std::string_view customer_source,
+            TransactionType  type
         );
 
-        /// Updates customer details while the transaction is a draft.
+        /// Updates customer details while the transaction remains editable.
         boost::asio::awaitable<void> update_transaction_customer(
             const Employee  &employee,
             long long        transaction_id,
-            long long        customer_id,
+            std::string_view customer_identifier,
             std::string_view customer_name,
+            std::string_view customer_source,
             TransactionType  type
         );
 
@@ -118,7 +142,7 @@ export namespace ile {
             std::string_view appraisal_notes
         );
 
-        /// Corrects an existing measurement while the draft is in the appraisal step.
+        /// Corrects an existing measurement while the transaction remains editable.
         boost::asio::awaitable<void> update_transaction_item(
             const Employee  &employee,
             long long        transaction_id,
@@ -131,7 +155,7 @@ export namespace ile {
             std::string_view appraisal_notes
         );
 
-        /// Removes a draft line item and refreshes the transaction total.
+        /// Removes a line item from an editable transaction and refreshes its total.
         boost::asio::awaitable<void>
         remove_transaction_item(const Employee &employee, long long transaction_id, long long item_id);
 
@@ -142,7 +166,7 @@ export namespace ile {
         /// Submits a reviewed draft.
         boost::asio::awaitable<void> submit_transaction(const Employee &employee, long long transaction_id);
 
-        /// Records a partial or final payment and marks the transaction complete when settled.
+        /// Records the full remaining balance and marks the transaction complete when settled.
         boost::asio::awaitable<void>
         record_transaction_payment(const Employee &employee, long long transaction_id, PaymentMethod method, long long amount);
 

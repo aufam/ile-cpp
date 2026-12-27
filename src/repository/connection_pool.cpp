@@ -6,10 +6,14 @@ module ile;
 import cpx.sqlite;
 
 ile::ConnectionPool::ConnectionPool(const std::string &filepath, size_t n) {
+    auto stmt = cpx::sql::Statement<>{
+        "PRAGMA foreign_keys = ON;"
+        "PRAGMA busy_timeout = 5000;",
+    };
     conns.reserve(n);
     for (size_t i = 0; i < n; ++i) {
         auto ptr = std::make_unique<cpx::sqlite3::Connection>(filepath);
-        (*ptr)(cpx::sql::Statement<>{"PRAGMA journal_mode = WAL;"});
+        (*ptr)(stmt);
         available.push(ptr.get());
         conns.emplace_back(std::move(ptr));
     }

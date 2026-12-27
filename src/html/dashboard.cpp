@@ -55,9 +55,11 @@ auto ile::html::dashboard_panel(
 }
 
 auto ile::html::activity_chart_content(std::string summary, const std::array<long long, 7> &counts) -> std::string {
-    static constexpr std::array<const char *, 7> labels{"H-6", "H-5", "H-4", "H-3", "H-2", "Kemarin", "Hari ini"};
-    const auto                                   maximum = *std::max_element(counts.begin(), counts.end());
-    long long                                    total   = 0;
+    static constexpr std::array<const char *, 7> labels{
+        "6 days ago", "5 days ago", "4 days ago", "3 days ago", "2 days ago", "Yesterday", "Today"
+    };
+    const auto maximum = *std::max_element(counts.begin(), counts.end());
+    long long  total   = 0;
     for (const auto count : counts)
         total += count;
 
@@ -82,29 +84,40 @@ auto ile::html::activity_chart_content(std::string summary, const std::array<lon
     );
 }
 
-auto ile::html::Dashboard(const Employee &employee, const Branch &branch) -> std::string {
-    const bool        is_management = employee.role == Role::Management;
-    const bool        is_hr         = employee.role == Role::HR;
-    const std::string branch_scope  = is_management || is_hr ? "seluruh cabang" : "cabang " + branch.name;
-    const auto        first_name    = employee.name.substr(0, employee.name.find(' '));
+static auto dashboard_shortcut(std::string title, std::string detail, std::string route, std::string icon) -> std::string {
+    return a<(class_ = "dashboard-shortcut")>(
+        (href = std::move(route)),
+        span<(class_ = "dashboard-shortcut-icon")>{std::move(icon)},
+        span<>(strong<>{std::move(title)}, small<>{std::move(detail)}),
+        span<(class_ = "dashboard-shortcut-arrow")>{"→"}
+    );
+}
 
-    std::string heading = "Ringkasan Operasional";
+auto ile::html::Dashboard(const Employee &employee, const Branch &branch) -> std::string {
+    const bool        is_management     = employee.role == Role::Management;
+    const bool        has_company_scope = is_management || employee.role == Role::HR;
+    const bool        is_branch_leader  = employee.role == Role::BranchLeader;
+    const std::string branch_scope      = has_company_scope ? "All branches" : branch.name;
+    const auto        first_name        = employee.name.substr(0, employee.name.find(' '));
+
+    std::string heading = "Welcome back, " + first_name;
     std::string lead;
-    std::string scope   = branch_scope + " · data untuk hari ini";
-    std::string eyebrow = "KINERJA CABANG";
+    std::string scope   = "Your transactions · " + branch_scope + " · Today";
+    std::string eyebrow = "DAILY TRANSACTION RECAP";
     std::string actions;
     std::string metrics;
     std::string panels;
 
-    if (is_management) {
-        eyebrow = "OPERASIONAL PERUSAHAAN";
-        heading = "Ikhtisar Perusahaan";
-        lead    = "Pantau performa operasional dari seluruh cabang.";
-        scope   = "Seluruh cabang · konsolidasi operasional hari ini";
+    if (has_company_scope) {
+        eyebrow = "COMPANY OPERATIONS";
+        lead    = "Review today's transactions and daily catalog updates across your branches.";
+        scope   = "Company-wide transaction recap · All branches · Today";
         actions = div_<(class_ = "action-row")>(
-            a<(class_ = "btn primary", href = "branches")>{"Lihat cabang"},
-            a<(class_ = "btn secondary", href = "transactions")>{"Semua transaksi"}
+            a<(class_ = "btn primary", href = "transactions")>{"Transaction history"},
+            a<(class_ = "btn secondary", href = "prices")>{"Update catalog"}
         );
+        if (is_management || employee.role == Role::HR)
+            actions += a<(class_ = "btn ghost", href = "employees")>{"Add employee"};
         metrics = div_<(class_ = "grid stats-4 dashboard-stats")>(
             dashboard_placeholder("total-transactions", "stat-card dashboard-placeholder"),
             dashboard_placeholder("active-branches", "stat-card dashboard-placeholder"),
@@ -114,51 +127,32 @@ auto ile::html::Dashboard(const Employee &employee, const Branch &branch) -> std
         );
         panels = div_<(class_ = "grid two dashboard-main-grid")>(
             dashboard_panel(
-                "Aktivitas seluruh cabang",
-                "Jumlah transaksi dalam tujuh hari terakhir",
-                "Semua transaksi",
+                "Transaction activity",
+                "Transactions across all branches over the last seven days",
+                "View history",
                 "transactions",
                 "transaction-activity"
             ),
-            dashboard_panel(
-                "Kehadiran lintas cabang", "Ringkasan absensi hari ini", "Lihat absensi", "attendance", "attendance-summary"
+            section<(class_ = "card dashboard-workflow-card")>(
+                div_<(class_ = "card-head")>(
+                    div_<>(h3<>{"Daily operations"}, p<(class_ = "muted")>{"Quick links for today's work"})
+                ),
+                div_<(class_ = "dashboard-shortcut-list")>(
+                    dashboard_shortcut("Daily catalog", "Review or update branch prices", "prices", "◇"),
+                    dashboard_shortcut("Transaction history", "Review today's activity by branch", "transactions", "↗"),
+                    has_company_scope ? dashboard_shortcut("Add employee", "Create a branch employee account", "employees", "+")
+                                      : std::string{}
+                )
             )
         );
-    } else if (is_hr) {
-        eyebrow = "SDM & KEHADIRAN";
-        heading = "Ringkasan SDM";
-        lead    = "Pantau kondisi karyawan dan kehadiran di seluruh cabang.";
-        scope   = "Seluruh cabang · fokus pada kehadiran dan karyawan";
+    } else if (is_branch_leader) {
+        eyebrow = "BRANCH OPERATIONS";
+        lead    = "Review branch transactions, add customers, and prepare presentations.";
+        scope   = branch.name + " · Branch transaction recap · Today";
         actions = div_<(class_ = "action-row")>(
-            a<(class_ = "btn primary", href = "attendance")>{"Tinjau absensi"},
-            a<(class_ = "btn secondary", href = "employees")>{"Direktori karyawan"}
-        );
-        metrics = div_<(class_ = "grid stats-4 dashboard-stats")>(
-            dashboard_placeholder("total-employees", "stat-card dashboard-placeholder"),
-            dashboard_placeholder("present-employees", "stat-card dashboard-placeholder"),
-            dashboard_placeholder("late-checkins", "stat-card dashboard-placeholder gold"),
-            dashboard_placeholder("missing-checkins", "stat-card dashboard-placeholder")
-        );
-        panels = div_<(class_ = "grid two dashboard-main-grid")>(
-            dashboard_panel(
-                "Tren kehadiran",
-                "Jumlah check-in dalam tujuh hari terakhir",
-                "Kalender absensi",
-                "calendar",
-                "attendance-activity"
-            ),
-            dashboard_panel(
-                "Kehadiran hari ini", "Ringkasan kehadiran karyawan", "Lihat absensi", "attendance", "attendance-summary"
-            )
-        );
-    } else if (employee.role == Role::BranchLeader) {
-        eyebrow = "KINERJA CABANG";
-        heading = "Ringkasan Cabang";
-        lead    = "Pantau transaksi cabang dan kehadiran tim.";
-        scope   = "Branch Leader · " + branch.name + " · ringkasan tim hari ini";
-        actions = div_<(class_ = "action-row")>(
-            a<(class_ = "btn primary", href = "queue")>{"Kelola antrian"},
-            a<(class_ = "btn secondary", href = "performance")>{"Lihat kinerja tim"}
+            a<(class_ = "btn primary", href = "transactions?mode=create")>{"Add customer"},
+            a<(class_ = "btn secondary", href = "presentation")>{"Presentation"},
+            a<(class_ = "btn ghost", href = "prices")>{"Update catalog"}
         );
         metrics = div_<(class_ = "grid stats-4 dashboard-stats")>(
             dashboard_placeholder("total-transactions", "stat-card dashboard-placeholder"),
@@ -168,24 +162,30 @@ auto ile::html::Dashboard(const Employee &employee, const Branch &branch) -> std
         );
         panels = div_<(class_ = "grid two dashboard-main-grid")>(
             dashboard_panel(
-                "Aktivitas cabang",
-                "Jumlah transaksi tim dalam tujuh hari terakhir",
-                "Semua transaksi",
+                "Branch transaction activity",
+                "Your branch's transactions over the last seven days",
+                "Transaction history",
                 "transactions",
                 "transaction-activity"
             ),
-            dashboard_panel(
-                "Kehadiran tim", "Ringkasan absensi cabang hari ini", "Lihat absensi", "attendance", "attendance-summary"
+            section<(class_ = "card dashboard-workflow-card")>(
+                div_<(class_ = "card-head")>(
+                    div_<>(h3<>{"Appraisal workflow"}, p<(class_ = "muted")>{"Move from customer intake to presentation"})
+                ),
+                div_<(class_ = "dashboard-shortcut-list")>(
+                    dashboard_shortcut("Add customer", "Start a progressive appraisal", "transactions?mode=create", "+"),
+                    dashboard_shortcut("Presentation", "Show appraisal results to a customer", "presentation", "◇"),
+                    dashboard_shortcut("Daily catalog", "Review or update branch prices", "prices", "↗")
+                )
             )
         );
     } else {
-        eyebrow = "AKTIVITAS SAYA";
-        heading = "Meja Kerja Saya";
-        lead    = "Ringkasan transaksi dan tugas pribadi Anda.";
-        scope   = "Branch Staff · " + branch.name + " · aktivitas hari ini";
+        eyebrow = "YOUR WORKSPACE";
+        lead    = "Continue appraisals and review your transaction recap.";
+        scope   = "Your transactions · " + branch.name + " · Today";
         actions = div_<(class_ = "action-row")>(
-            a<(class_ = "btn primary", href = "transactions")>{"＋ Transaksi baru"},
-            a<(class_ = "btn secondary", href = "attendance")>{"Status absensi"}
+            a<(class_ = "btn primary", href = "transactions?mode=create")>{"Add customer"},
+            a<(class_ = "btn secondary", href = "presentation")>{"Presentation"}
         );
         metrics = div_<(class_ = "grid stats-4 dashboard-stats")>(
             dashboard_placeholder("my-transactions", "stat-card dashboard-placeholder"),
@@ -195,33 +195,44 @@ auto ile::html::Dashboard(const Employee &employee, const Branch &branch) -> std
         );
         panels = div_<(class_ = "grid two dashboard-main-grid")>(
             dashboard_panel(
-                "Aktivitas transaksi saya",
-                "Transaksi pribadi dalam tujuh hari terakhir",
-                "Riwayat saya",
+                "My transaction activity",
+                "Your transactions over the last seven days",
+                "Transaction history",
                 "transactions",
                 "transaction-activity"
             ),
-            dashboard_panel(
-                "Status absensi saya", "Check-in pribadi hari ini", "Absensi saya", "attendance", "personal-attendance"
+            section<(class_ = "card dashboard-workflow-card")>(
+                div_<(class_ = "card-head")>(div_<>(
+                    h3<>{"Appraisal workflow"}, p<(class_ = "muted")>{"A simple path from intake to customer-ready results"}
+                )),
+                div_<(class_ = "dashboard-shortcut-list")>(
+                    dashboard_shortcut("Add customer", "Start a progressive appraisal", "transactions?mode=create", "+"),
+                    dashboard_shortcut("Presentation", "Show appraisal results to a customer", "presentation", "◇")
+                )
             )
         );
     }
+
+    const std::string role_label = employee.role == Role::Management     ? "Management"
+                                   : employee.role == Role::HR           ? "HR"
+                                   : employee.role == Role::BranchLeader ? "Branch Leader"
+                                                                         : "Branch Staff";
 
     const auto content = div_<(hx_ws_connect = "ws/dashboard")>(
         div_<(class_ = "page-title-row")>(
             div_<>(
                 span<(class_ = "eyebrow")>{eyebrow},
-                h2<(class_ = "page-heading")>{heading},
-                p<(class_ = "page-lead")>{
-                    is_management || is_hr || employee.role == Role::BranchLeader ? lead
-                                                                                  : "Selamat datang, " + first_name + " — " + lead
-                }
+                div_<(class_ = "dashboard-heading-line")>(
+                    h2<(class_ = "page-heading")>{heading},
+                    span<(class_ = "badge blue dashboard-role-badge")>(span<(class_ = "dot")>{}, role_label)
+                ),
+                p<(class_ = "page-lead")>{lead}
             ),
             std::move(actions)
         ),
 
         div_<(class_ = "dashboard-scope-note")>(
-            span<(class_ = "dashboard-scope-icon")>{"◈"}, span<>(strong<>{"Ruang lingkup"}, small<>{scope})
+            span<(class_ = "dashboard-scope-icon")>{"◈"}, span<>(strong<>{"Viewing"}, small<>{scope})
         ),
 
         std::move(metrics),
@@ -233,37 +244,37 @@ auto ile::html::Dashboard(const Employee &employee, const Branch &branch) -> std
 
 auto ile::html::TotalTransactions(long long count) -> std::string {
     return hx_partial<(id = "total-transactions", class_ = "stat-card dashboard-placeholder")>{
-        stat_card_content("Transaksi hari ini", std::to_string(count), "seluruh jenis transaksi", "◆")
+        stat_card_content("Transactions today", std::to_string(count), "all transaction types", "◆")
     };
 }
 
 auto ile::html::PurchaseSummary(long long count, long long amount) -> std::string {
     return hx_partial<(id = "purchase-summary", class_ = "stat-card dashboard-placeholder gold")>{
-        stat_card_content("Pembelian hari ini", format_idr(amount), std::to_string(count) + " transaksi", "↓")
+        stat_card_content("Purchases today", format_idr(amount), std::to_string(count) + " transactions", "↓")
     };
 }
 
 auto ile::html::SaleSummary(long long count, long long amount) -> std::string {
     return hx_partial<(id = "sale-summary", class_ = "stat-card dashboard-placeholder")>{
-        stat_card_content("Penjualan hari ini", format_idr(amount), std::to_string(count) + " transaksi", "↑")
+        stat_card_content("Sales today", format_idr(amount), std::to_string(count) + " transactions", "↑")
     };
 }
 
 auto ile::html::PendingTransactions(long long count) -> std::string {
     return hx_partial<(id = "pending-transactions", class_ = "stat-card dashboard-placeholder")>{
-        stat_card_content("Menunggu diproses", std::to_string(count), "transaksi berstatus menunggu", "◷")
+        stat_card_content("In progress", std::to_string(count), "transactions with items", "◷")
     };
 }
 
 auto ile::html::ActiveBranches(long long active, long long total) -> std::string {
     return hx_partial<(id = "active-branches", class_ = "stat-card dashboard-placeholder")>{
-        stat_card_content("Cabang aktif", std::to_string(active), "dari " + std::to_string(total) + " cabang", "⌂")
+        stat_card_content("Active branches", std::to_string(active), "of " + std::to_string(total) + " branches", "⌂")
     };
 }
 
 auto ile::html::TransactionActivity(const std::array<long long, 7> &counts) -> std::string {
     return hx_partial<(id = "transaction-activity", class_ = "card-body dashboard-activity-placeholder")>{
-        activity_chart_content("transaksi dalam 7 hari", counts)
+        activity_chart_content("transactions over the last 7 days", counts)
     };
 }
 
@@ -290,25 +301,25 @@ auto ile::html::AttendanceSummary(long long present, long long scheduled, long l
 
 auto ile::html::MyTransactions(long long count) -> std::string {
     return hx_partial<(id = "my-transactions", class_ = "stat-card dashboard-placeholder")>{
-        stat_card_content("Transaksi saya", std::to_string(count), "transaksi hari ini", "◆")
+        stat_card_content("My transactions", std::to_string(count), "today", "◆")
     };
 }
 
 auto ile::html::MyPurchases(long long count, long long amount) -> std::string {
     return hx_partial<(id = "my-purchases", class_ = "stat-card dashboard-placeholder gold")>{
-        stat_card_content("Pembelian saya", format_idr(amount), std::to_string(count) + " transaksi hari ini", "↓")
+        stat_card_content("My purchases", format_idr(amount), std::to_string(count) + " today", "↓")
     };
 }
 
 auto ile::html::MySales(long long count, long long amount) -> std::string {
     return hx_partial<(id = "my-sales", class_ = "stat-card dashboard-placeholder")>{
-        stat_card_content("Penjualan saya", format_idr(amount), std::to_string(count) + " transaksi hari ini", "↑")
+        stat_card_content("My sales", format_idr(amount), std::to_string(count) + " today", "↑")
     };
 }
 
 auto ile::html::MyQueue(long long count) -> std::string {
     return hx_partial<(id = "my-queue", class_ = "stat-card dashboard-placeholder")>{
-        stat_card_content("Tugas tertunda", std::to_string(count), "transaksi perlu ditindaklanjuti", "◷")
+        stat_card_content("In progress", std::to_string(count), "your transactions with items", "◷")
     };
 }
 

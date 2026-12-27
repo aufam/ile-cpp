@@ -115,8 +115,9 @@ auto ile::Repository::get_branch_price_list(const Employee &employee, long long 
 auto ile::Repository::publish_branch_prices(
     const Employee &employee, long long branch_id, const std::vector<PriceUpdate> &updates
 ) -> boost::asio::awaitable<void> {
-    if (employee.role != Role::Management && (employee.role != Role::BranchLeader || employee.branch_id != branch_id))
-        throw std::invalid_argument("only Management or this branch's leader can update prices");
+    if (employee.role != Role::Management && employee.role != Role::HR &&
+        (employee.role != Role::BranchLeader || employee.branch_id != branch_id))
+        throw std::invalid_argument("only Management, HR, or this branch's leader can update prices");
     if (branch_id <= 0 || updates.empty())
         throw std::invalid_argument("price update must include a branch and at least one item");
 

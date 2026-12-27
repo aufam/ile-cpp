@@ -82,6 +82,32 @@ export namespace ile {
         std::string name;
     };
 
+    struct ManagedEmployee {
+        long long   id;
+        std::string nik;
+        std::string name;
+        Role        role;
+        long long   branch_id;
+        std::string branch_name;
+        long long   salary;
+        bool        active;
+    };
+
+    struct EmployeeChange {
+        std::string action;
+        std::string actor_name;
+        std::string employee_name;
+        std::string employee_nik;
+        std::string details;
+        std::string created_at;
+    };
+
+    struct EmployeeAdminData {
+        std::vector<PriceBranch>     branches;
+        std::vector<ManagedEmployee> employees;
+        std::vector<EmployeeChange>  recent_changes;
+    };
+
     struct PriceListItem {
         long long   item_id;
         std::string name;
@@ -115,7 +141,7 @@ export namespace ile {
         Purchase, // ILE buys precious items from customer
         Sale      // ILE sells precious items to customer
     };
-    enum class TransactionStatus : long long { Draft, Pending, Completed, Cancelled };
+    enum class TransactionStatus : long long { Draft, InProgress, Completed, Cancelled };
     enum class PaymentMethod : long long { Cash, BankTransfer, Other };
     enum class PaymentStatus : long long { Unpaid, PartiallyPaid, Paid };
     enum class ItemCondition : long long { Standard, Good, Excellent, Damaged, Incomplete };
@@ -132,13 +158,28 @@ export namespace ile {
         long long         id;
         std::string       transaction_number;
         std::string       customer_name;
+        std::string       customer_identifier;
         std::string       transaction_date;
         std::string       branch_name;
+        std::string       appraiser_name;
         TransactionType   type;
         TransactionStatus status;
         long long         total;
         long long         item_count;
         long long         current_step;
+        bool              expired;
+        bool              is_today;
+        bool              can_edit;
+    };
+
+    struct TransactionFilters {
+        std::string date_from;
+        std::string date_to;
+        std::string appraiser;
+        std::string customer_name;
+        std::string item_name;
+        long long   branch_id = 0;
+        long long   type      = -1;
     };
 
     struct TransactionLineItem {
@@ -160,6 +201,8 @@ export namespace ile {
     struct TransactionRecord {
         long long                        id;
         long long                        customer_id;
+        std::string                      customer_identifier;
+        std::string                      customer_source;
         std::string                      customer_name;
         std::string                      transaction_number;
         std::string                      transaction_date;
@@ -174,6 +217,7 @@ export namespace ile {
         long long                        current_step;
         std::string                      notes;
         std::vector<TransactionLineItem> items;
+        bool                             is_today;
     };
 
 

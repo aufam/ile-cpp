@@ -79,7 +79,7 @@ auto ile::html::Prices(
     const Employee &employee, const Branch &branch, const std::vector<PriceBranch> &branches, const BranchPriceList &price_list
 ) -> std::string {
     // Keep the page readable to everyone while exposing inputs only to authorized price editors.
-    const bool may_edit = employee.role == Role::Management || employee.role == Role::BranchLeader;
+    const bool may_edit = employee.role == Role::Management || employee.role == Role::HR || employee.role == Role::BranchLeader;
 
     std::string branch_options;
     for (const auto &option_branch : branches) {
@@ -91,7 +91,7 @@ auto ile::html::Prices(
     }
 
     std::string branch_filter;
-    if (employee.role == Role::Management && !branches.empty()) {
+    if ((employee.role == Role::Management || employee.role == Role::HR) && !branches.empty()) {
         branch_filter = form<(class_ = "calendar-scope-filters", action = "prices", method = "get")>(
             label<(class_ = "field")>(
                 span<(class_ = "lbl")>{"Pilih cabang"},
@@ -103,6 +103,7 @@ auto ile::html::Prices(
 
     const std::string permission_note =
         employee.role == Role::Management     ? "Management dapat menerbitkan harga untuk setiap cabang."
+        : employee.role == Role::HR           ? "HR dapat menerbitkan harga untuk setiap cabang."
         : employee.role == Role::BranchLeader ? "Anda dapat menerbitkan harga untuk cabang ini saja."
                                               : "Harga ditampilkan sebagai informasi dan tidak dapat diubah dari akun ini.";
 

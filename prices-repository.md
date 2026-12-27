@@ -46,10 +46,10 @@ The handler should:
    response. `Toast()` renders the `toast-host` `hx-partial`; the existing
    recovery middleware also converts `std::invalid_argument` errors to a toast.
 
-`publish_branch_prices` permits Management to update any branch and a Branch
-Leader to update only their assigned branch. It validates positive prices and
-duplicate item IDs, then creates a new price-list revision, copies the previous
-prices, applies the submitted updates, and commits them together.
+`publish_branch_prices` permits Management and HR to update any branch, and a
+Branch Leader to update only their assigned branch. It validates positive
+prices and duplicate item IDs, then creates a new price-list revision, copies
+the previous prices, applies the submitted updates, and commits them together.
 
 ## Route outline
 

@@ -11,10 +11,20 @@ import :domain;
 namespace ile::html {
     std::string Index(std::string content);
     std::string App(Page, const Employee &, const Branch &, std::string content);
+    std::string App(Page, const Employee &, const Branch &, std::string content, std::string page_title, std::string subtitle);
+    std::string
+    App(Page,
+        const Employee &,
+        const Branch &,
+        std::string content,
+        std::string page_title,
+        std::string subtitle,
+        bool        customer_entry_active);
 
     // Shared shell/navigation components
     std::string navigation(Page, bool active);
     std::string navigation_links(Page page, Role role);
+    std::string navigation_links(Page page, Role role, bool customer_entry_active);
 
     // Shared form components
     std::string form_hidden(std::string field_name, std::string field_value);
@@ -69,10 +79,29 @@ export namespace ile::html {
     std::string Attendance(const Employee &, const Branch &, std::string_view mode);
 } // namespace ile::html
 
+/// Employee administration and a short audit trail.
+export namespace ile::html {
+    std::string EmployeeManagement(const Employee &, const Branch &, const EmployeeAdminData &, long long branch_filter_id);
+    std::string EmployeeManagementPartial(
+        const Employee &, const Branch &, const EmployeeAdminData &, long long branch_filter_id, std::string_view message
+    );
+} // namespace ile::html
+
 /// Transaction list and resumable appraisal workflow pages.
 export namespace ile::html {
-    std::string Transactions(const Employee &, const Branch &, const std::vector<TransactionListItem> &);
+    std::string AddCustomer(const Employee &, const Branch &);
+    std::string Transactions(
+        const Employee &,
+        const Branch &,
+        const std::vector<TransactionListItem> &,
+        const TransactionFilters &,
+        const std::vector<PriceBranch> &
+    );
+    std::string TransactionHistoryPartial(const Employee &, const std::vector<TransactionListItem> &);
     std::string TransactionDetail(const Employee &, const Branch &, const TransactionRecord &, const std::vector<CatalogItem> &);
+    std::string TransactionDetailPartial(
+        const Employee &, const Branch &, const TransactionRecord &, const std::vector<CatalogItem> &
+    );
 } // namespace ile::html
 
 /// Branch-scoped catalog prices with role-aware editing controls.

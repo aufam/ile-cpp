@@ -22,7 +22,7 @@ auto ile::Repository::login(std::string_view employee_identity, std::string_view
             with employee as (
                 select id
                 from employees
-                where (nik = ? or name = ?) and password = ?
+                where (nik = ? or name = ?) and password = ? and is_active = 1
             )
             insert into sessions (session_id, employee_id)
             select ?, id

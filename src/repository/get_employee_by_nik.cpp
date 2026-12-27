@@ -22,7 +22,7 @@ auto ile::Repository::get_employee_by_nik(std::string_view nik) -> boost::asio::
         R"sql(
             SELECT nik, name, role, branch_id
             FROM employees
-            WHERE nik = ?
+            WHERE nik = ? AND is_active = 1
         )sql",
         {nik},
     };

@@ -6,7 +6,7 @@ module ile;
 import cpx;
 
 // just so that clangd not complaining on mac
-static boost::asio::awaitable<void> foo [[maybe_unused]](ile::ConnectionPool &pool) {
+static boost::asio::awaitable<void> foo [[maybe_unused]] (ile::ConnectionPool &pool) {
     auto [conn, release] = co_await pool.acquire();
     cpx::defer _         = release;
 }
@@ -17,12 +17,18 @@ static auto require_transaction_operator(const ile::Employee &employee) -> void 
 }
 
 static auto require_transaction_reader(const ile::Employee &employee) -> void {
-    if (employee.role == ile::Role::HR)
+    if (employee.role != ile::Role::BranchStaff && employee.role != ile::Role::BranchLeader &&
+        employee.role != ile::Role::Management && employee.role != ile::Role::HR)
         throw std::invalid_argument("transaction access is not available for this role");
 }
 
+static auto require_presentation_operator(const ile::Employee &employee) -> void {
+    if (employee.role != ile::Role::BranchStaff && employee.role != ile::Role::BranchLeader)
+        throw std::invalid_argument("presentation is only available to branch staff and branch leaders");
+}
+
 static auto refresh_transaction_total(ile::Repository::Connection &conn, long long transaction_id) -> void {
-    using Params                          = std::tuple<long long, long long, long long>;
+    using Params                          = std::tuple<long long, long long, long long, long long>;
     using Row                             = std::tuple<>;
     cpx::sql::Statement<Params, Row> stmt = {
         R"sql(
@@ -33,10 +39,14 @@ static auto refresh_transaction_total(ile::Repository::Connection &conn, long lo
                 total = MAX(
                     0,
                     COALESCE((SELECT SUM(subtotal) FROM transaction_items WHERE transaction_id = ?), 0) - discount
-                )
+                ),
+                status = CASE WHEN EXISTS (
+                    SELECT 1 FROM transaction_items WHERE transaction_id = ?
+                ) THEN 1 ELSE 0 END,
+                current_step = 2
             WHERE id = ?
         )sql",
-        {transaction_id, transaction_id, transaction_id},
+        {transaction_id, transaction_id, transaction_id, transaction_id},
     };
     auto rows = conn(stmt);
     (void)rows;
@@ -82,19 +92,61 @@ auto ile::Repository::get_catalog_items() -> boost::asio::awaitable<std::vector<
     co_return items;
 }
 
-static auto select_transactions(ile::Repository &repo, const ile::Employee &employee, bool presentation_only, bool today_only)
-    -> boost::asio::awaitable<std::vector<ile::TransactionListItem>> {
+static auto select_transactions(
+    ile::Repository               &repo,
+    const ile::Employee           &employee,
+    const ile::TransactionFilters &filters,
+    bool                           presentation_only,
+    bool                           today_only
+) -> boost::asio::awaitable<std::vector<ile::TransactionListItem>> {
     require_transaction_reader(employee);
+    if (filters.branch_id > 0 && employee.role != ile::Role::Management && employee.role != ile::Role::HR &&
+        filters.branch_id != employee.branch_id)
+        throw std::invalid_argument("transaction filter is outside the employee's branch");
+    if (filters.type < -1 || filters.type > 1)
+        throw std::invalid_argument("select a valid transaction type");
+    if (filters.appraiser.size() > 120 || filters.customer_name.size() > 160 || filters.item_name.size() > 160)
+        throw std::invalid_argument("transaction filter is too long");
+
     auto [conn, release] = co_await repo.reader.acquire();
     cpx::defer _         = release;
 
-    using Params = std::tuple<long long, long long, long long, long long, long long>;
-    using Row    = std::tuple<
+    using Params = std::tuple<
+        long long,
+        std::string_view,
+        long long,
+        long long,
+        long long,
+        long long,
         long long,
         std::string_view,
         std::string_view,
         std::string_view,
         std::string_view,
+        long long,
+        long long,
+        std::string_view,
+        std::string_view,
+        std::string_view,
+        std::string_view,
+        std::string_view,
+        std::string_view,
+        std::string_view,
+        std::string_view,
+        long long,
+        long long
+    >;
+    using Row = std::tuple<
+        long long,
+        std::string_view,
+        std::string_view,
+        std::string_view,
+        std::string_view,
+        std::string_view,
+        std::string_view,
+        long long,
+        long long,
+        long long,
         long long,
         long long,
         long long,
@@ -107,28 +159,101 @@ static auto select_transactions(ile::Repository &repo, const ile::Employee &empl
                 t.id,
                 t.transaction_number,
                 t.customer_name,
+                CASE
+                    WHEN t.customer_identifier != '' THEN t.customer_identifier
+                    WHEN t.customer_id != 0 THEN CAST(t.customer_id AS TEXT)
+                    ELSE ''
+                END,
                 t.transaction_date,
                 b.name,
+                e.name,
                 t.type,
-                t.status,
+                CASE
+                    WHEN t.payment_status = 2 OR (t.total > 0 AND t.paid_amount >= t.total) THEN 2
+                    ELSE t.status
+                END,
                 t.total,
                 COUNT(DISTINCT ti.id),
-                t.current_step
+                t.current_step,
+                CASE
+                    WHEN COUNT(DISTINCT ti.id) > 0
+                      AND t.status != 3
+                      AND t.payment_status != 2
+                      AND (t.total = 0 OR t.paid_amount < t.total)
+                     AND date(t.transaction_date) < date('now', 'localtime')
+                    THEN 1 ELSE 0
+                END,
+                CASE WHEN date(t.transaction_date) = date('now', 'localtime') THEN 1 ELSE 0 END,
+                CASE
+                    WHEN date(t.transaction_date) = date('now', 'localtime')
+                     AND t.status IN (0, 1)
+                     AND t.payment_status = 0
+                     AND t.paid_amount = 0
+                    THEN 1 ELSE 0
+                END
             FROM transactions AS t
             JOIN branches AS b ON b.id = t.branch_id
+            JOIN employees AS e ON e.id = t.employee_id
             LEFT JOIN transaction_items AS ti ON ti.transaction_id = t.id
-            WHERE ((? = 2) OR (? IN (0, 1) AND t.branch_id = ?))
-              AND (? = 0 OR t.status IN (1, 2))
+            WHERE (
+                    (? = 0 AND t.employee_id = (SELECT id FROM employees WHERE nik = ?))
+                 OR (? = 1 AND t.branch_id = ?)
+                 OR (? IN (2, 3))
+              )
+              AND (? = 0 OR (
+                    (t.payment_status = 2 OR t.status = 2 OR (t.total > 0 AND t.paid_amount >= t.total))
+                    OR (t.status = 1 AND t.current_step >= 4 AND t.payment_status = 0 AND t.paid_amount = 0)
+                  ))
               AND (? = 0 OR date(t.transaction_date) = date('now', 'localtime'))
+              AND (? = '' OR date(t.transaction_date) >= date(?))
+              AND (? = '' OR date(t.transaction_date) <= date(?))
+              AND (? = 0 OR t.branch_id = ?)
+              AND (
+                    ? = ''
+                 OR lower(e.name) LIKE '%' || lower(?) || '%'
+                 OR lower(e.nik) LIKE '%' || lower(?) || '%'
+              )
+              AND (? = '' OR lower(t.customer_name) LIKE '%' || lower(?) || '%')
+              AND (
+                    ? = ''
+                 OR EXISTS (
+                     SELECT 1
+                     FROM transaction_items AS filter_item
+                     WHERE filter_item.transaction_id = t.id
+                       AND (
+                            lower(filter_item.name) LIKE '%' || lower(?) || '%'
+                         OR lower(filter_item.variant) LIKE '%' || lower(?) || '%'
+                       )
+                 )
+              )
+              AND (? = -1 OR t.type = ?)
             GROUP BY t.id
             ORDER BY t.transaction_date DESC, t.id DESC
         )sql",
         {
           static_cast<long long>(employee.role),
+          employee.nik,
           static_cast<long long>(employee.role),
           employee.branch_id,
+          static_cast<long long>(employee.role),
           presentation_only ? 1LL : 0LL,
           today_only ? 1LL : 0LL,
+          filters.date_from,
+          filters.date_from,
+          filters.date_to,
+          filters.date_to,
+          filters.branch_id,
+          filters.branch_id,
+          filters.appraiser,
+          filters.appraiser,
+          filters.appraiser,
+          filters.customer_name,
+          filters.customer_name,
+          filters.item_name,
+          filters.item_name,
+          filters.item_name,
+          filters.type,
+          filters.type,
           },
     };
 
@@ -137,36 +262,53 @@ static auto select_transactions(ile::Repository &repo, const ile::Employee &empl
     rows.for_each([&](long long        id,
                       std::string_view number,
                       std::string_view customer,
+                      std::string_view customer_identifier,
                       std::string_view date,
                       std::string_view branch_name,
+                      std::string_view appraiser_name,
                       long long        type,
                       long long        status,
                       long long        total,
                       long long        item_count,
-                      long long        step) {
+                      long long        step,
+                       long long        expired,
+                       long long        is_today,
+                       long long        can_edit) {
         transactions.push_back({
             id,
             std::string(number),
             std::string(customer),
+            std::string(customer_identifier),
             std::string(date),
             std::string(branch_name),
+            std::string(appraiser_name),
             static_cast<ile::TransactionType>(type),
             static_cast<ile::TransactionStatus>(status),
             total,
             item_count,
             step,
-        });
+             expired != 0,
+             is_today != 0,
+             can_edit != 0,
+         });
     });
     co_return transactions;
 }
 
 auto ile::Repository::get_transactions(const Employee &employee) -> boost::asio::awaitable<std::vector<TransactionListItem>> {
-    co_return co_await select_transactions(*this, employee, false, true);
+    co_return co_await select_transactions(*this, employee, TransactionFilters{}, false, true);
+}
+
+auto ile::Repository::get_transactions(const Employee &employee, const TransactionFilters &filters)
+    -> boost::asio::awaitable<std::vector<TransactionListItem>> {
+    const bool today_only = filters.date_from.empty() && filters.date_to.empty();
+    co_return co_await select_transactions(*this, employee, filters, false, today_only);
 }
 
 auto ile::Repository::get_presentable_transactions(const Employee &employee)
     -> boost::asio::awaitable<std::vector<TransactionListItem>> {
-    co_return co_await select_transactions(*this, employee, true, false);
+    require_presentation_operator(employee);
+    co_return co_await select_transactions(*this, employee, TransactionFilters{}, true, false);
 }
 
 auto ile::Repository::get_transaction(const Employee &employee, long long transaction_id)
@@ -183,6 +325,8 @@ auto ile::Repository::get_transaction(const Employee &employee, long long transa
         std::string_view,
         std::string_view,
         std::string_view,
+        std::string_view,
+        std::string_view,
         long long,
         long long,
         long long,
@@ -191,30 +335,41 @@ auto ile::Repository::get_transaction(const Employee &employee, long long transa
         long long,
         long long,
         long long,
-        std::string_view
+        std::string_view,
+        long long
     >;
     cpx::sql::Statement<Params, Row> transaction_stmt = {
         R"sql(
             SELECT
                 t.id,
                 t.customer_id,
+                CASE
+                    WHEN t.customer_identifier != '' THEN t.customer_identifier
+                    WHEN t.customer_id != 0 THEN CAST(t.customer_id AS TEXT)
+                    ELSE ''
+                END,
+                t.customer_source,
                 t.customer_name,
                 t.transaction_number,
                 t.transaction_date,
                 b.name,
                 t.type,
-                t.status,
+                CASE
+                    WHEN t.payment_status = 2 OR (t.total > 0 AND t.paid_amount >= t.total) THEN 2
+                    ELSE t.status
+                END,
                 t.subtotal,
                 t.discount,
                 t.total,
                 t.paid_amount,
                 t.payment_status,
                 t.current_step,
-                t.notes
+                t.notes,
+                CASE WHEN date(t.transaction_date) = date('now', 'localtime') THEN 1 ELSE 0 END
             FROM transactions AS t
             JOIN branches AS b ON b.id = t.branch_id
             WHERE t.id = ?
-              AND ((? = 2) OR (? IN (0, 1) AND t.branch_id = ?))
+              AND ((? IN (2, 3)) OR (? IN (0, 1) AND t.branch_id = ?))
         )sql",
         {
           transaction_id, static_cast<long long>(employee.role),
@@ -229,10 +384,13 @@ auto ile::Repository::get_transaction(const Employee &employee, long long transa
 
     TransactionRecord transaction;
     long long         type, status, payment_status;
-    std::string_view  customer_name, number, date, branch_name, notes;
+    long long         is_today = 0;
+    std::string_view  customer_identifier, customer_source, customer_name, number, date, branch_name, notes;
     std::tie(
         transaction.id,
         transaction.customer_id,
+        customer_identifier,
+        customer_source,
         customer_name,
         number,
         date,
@@ -245,16 +403,20 @@ auto ile::Repository::get_transaction(const Employee &employee, long long transa
         transaction.paid_amount,
         payment_status,
         transaction.current_step,
-        notes
-    )                              = transaction_rows.get();
-    transaction.customer_name      = customer_name;
-    transaction.transaction_number = number;
-    transaction.transaction_date   = date;
-    transaction.branch_name        = branch_name;
-    transaction.type               = static_cast<TransactionType>(type);
-    transaction.status             = static_cast<TransactionStatus>(status);
-    transaction.payment_status     = static_cast<PaymentStatus>(payment_status);
-    transaction.notes              = notes;
+        notes,
+        is_today
+    )                               = transaction_rows.get();
+    transaction.customer_identifier = customer_identifier;
+    transaction.customer_source     = customer_source;
+    transaction.customer_name       = customer_name;
+    transaction.transaction_number  = number;
+    transaction.transaction_date    = date;
+    transaction.branch_name         = branch_name;
+    transaction.type                = static_cast<TransactionType>(type);
+    transaction.status              = static_cast<TransactionStatus>(status);
+    transaction.payment_status      = static_cast<PaymentStatus>(payment_status);
+    transaction.notes               = notes;
+    transaction.is_today            = is_today != 0;
     transaction_rows.next();
 
     using TransactionId = std::tuple<long long>;
@@ -319,30 +481,44 @@ auto ile::Repository::get_transaction(const Employee &employee, long long transa
 }
 
 auto ile::Repository::create_transaction_draft(
-    const Employee &employee, long long customer_id, std::string_view customer_name, TransactionType type
+    const Employee  &employee,
+    std::string_view customer_identifier,
+    std::string_view customer_name,
+    std::string_view customer_source,
+    TransactionType  type
 ) -> boost::asio::awaitable<long long> {
     require_transaction_operator(employee);
-    if (customer_name.empty() || customer_name.size() > 160 || customer_id < 0)
-        throw std::invalid_argument("enter a valid customer name and customer ID");
+    if (customer_name.empty() || customer_name.size() > 160 || customer_identifier.size() > 100)
+        throw std::invalid_argument("enter a valid customer name and identifier");
+    if (customer_source != "instagram" && customer_source != "radio")
+        throw std::invalid_argument("choose how the customer heard about us");
 
     auto [conn, release] = co_await writer.acquire();
     cpx::defer _         = release;
     conn.begin_transaction();
     try {
-        using Params =
-            std::tuple<long long, std::string_view, long long, long long, std::string_view, long long, std::string_view>;
+        using Params = std::tuple<
+            long long,
+            std::string_view,
+            long long,
+            std::string_view,
+            std::string_view,
+            std::string_view,
+            long long,
+            std::string_view
+        >;
         using Row                                    = std::tuple<long long>;
         cpx::sql::Statement<Params, Row> insert_stmt = {
             R"sql(
                 INSERT INTO transactions (
-                    branch_id, employee_id, customer_id, customer_name, type, status,
+                    branch_id, employee_id, customer_id, customer_identifier, customer_source, customer_name, type, status,
                     current_step, transaction_number, transaction_date, updated_at, updated_by,
                     notes, subtotal, discount, total, paid_amount, payment_status
                 )
                 VALUES (
                     ?,
                     (SELECT id FROM employees WHERE nik = ? AND branch_id = ?),
-                    ?, ?, ?, 0, 2,
+                    0, ?, ?, ?, ?, 0, 2,
                     'ILE-' || strftime('%Y%m%d%H%M%S', 'now', 'localtime') || '-' || lower(hex(randomblob(6))),
                     datetime('now', 'localtime'),
                     datetime('now', 'localtime'),
@@ -355,8 +531,8 @@ auto ile::Repository::create_transaction_draft(
             {employee.branch_id,
               employee.nik,
               employee.branch_id,
-              customer_id, customer_name,
-              static_cast<long long>(type),
+              customer_identifier, customer_source,
+              customer_name, static_cast<long long>(type),
               employee.nik},
         };
         auto insert_rows = conn(insert_stmt);
@@ -376,30 +552,35 @@ auto ile::Repository::create_transaction_draft(
 auto ile::Repository::update_transaction_customer(
     const Employee  &employee,
     long long        transaction_id,
-    long long        customer_id,
+    std::string_view customer_identifier,
     std::string_view customer_name,
+    std::string_view customer_source,
     TransactionType  type
 ) -> boost::asio::awaitable<void> {
     require_transaction_operator(employee);
-    if (customer_name.empty() || customer_name.size() > 160 || customer_id < 0)
-        throw std::invalid_argument("enter a valid customer name and customer ID");
+    if (customer_name.empty() || customer_name.size() > 160 || customer_identifier.size() > 100)
+        throw std::invalid_argument("enter a valid customer name and identifier");
+    if (customer_source != "instagram" && customer_source != "radio")
+        throw std::invalid_argument("choose how the customer heard about us");
 
-    auto [conn, release]                  = co_await writer.acquire();
-    cpx::defer _                          = release;
-    using Params                          = std::tuple<long long, std::string_view, long long, long long, long long>;
-    using Row                             = std::tuple<long long>;
+    auto [conn, release] = co_await writer.acquire();
+    cpx::defer _         = release;
+    using Params         = std::tuple<std::string_view, std::string_view, std::string_view, long long, long long, long long>;
+    using Row            = std::tuple<long long>;
     cpx::sql::Statement<Params, Row> stmt = {
         R"sql(
             UPDATE transactions
-            SET customer_id = ?, customer_name = ?, type = ?
-            WHERE id = ? AND branch_id = ? AND status = 0
+            SET customer_identifier = ?, customer_source = ?, customer_name = ?, type = ?
+            WHERE id = ? AND branch_id = ? AND status IN (0, 1)
+              AND payment_status = 0 AND paid_amount = 0
+              AND date(transaction_date) = date('now', 'localtime')
             RETURNING id
         )sql",
-        {customer_id, customer_name, static_cast<long long>(type), transaction_id, employee.branch_id},
+        {customer_identifier, customer_source, customer_name, static_cast<long long>(type), transaction_id, employee.branch_id},
     };
     auto rows = conn(stmt);
     if (rows.is_done())
-        throw std::invalid_argument("draft transaction not found");
+        throw std::invalid_argument("editable transaction not found");
     rows.next();
     touch_transaction(conn, transaction_id, employee.nik);
     co_return;
@@ -436,9 +617,11 @@ auto ile::Repository::add_transaction_item(
             FROM items AS item
             WHERE item.id = ?
               AND EXISTS (
-                  SELECT 1 FROM transactions AS t
-                  WHERE t.id = ? AND t.branch_id = ? AND t.status = 0 AND t.current_step = 2
-              )
+                   SELECT 1 FROM transactions AS t
+                    WHERE t.id = ? AND t.branch_id = ? AND t.status IN (0, 1)
+                      AND t.payment_status = 0 AND t.paid_amount = 0
+                      AND date(t.transaction_date) = date('now', 'localtime')
+               )
             RETURNING id
         )sql",
         {
@@ -451,7 +634,7 @@ auto ile::Repository::add_transaction_item(
     };
     auto rows = conn(insert_stmt);
     if (rows.is_done())
-        throw std::invalid_argument("draft transaction or catalog item not found");
+        throw std::invalid_argument("editable transaction or catalog item not found");
     const auto [item_row_id] = rows.get();
     rows.next();
     refresh_transaction_total(conn, transaction_id);
@@ -491,9 +674,11 @@ auto ile::Repository::update_transaction_item(
                 appraisal_notes = ?
             WHERE id = ? AND transaction_id = ?
               AND EXISTS (
-                  SELECT 1 FROM transactions AS t
-                  WHERE t.id = ? AND t.branch_id = ? AND t.status = 0 AND t.current_step = 2
-              )
+                   SELECT 1 FROM transactions AS t
+                    WHERE t.id = ? AND t.branch_id = ? AND t.status IN (0, 1)
+                      AND t.payment_status = 0 AND t.paid_amount = 0
+                      AND date(t.transaction_date) = date('now', 'localtime')
+               )
             RETURNING id
         )sql",
         {
@@ -507,7 +692,7 @@ auto ile::Repository::update_transaction_item(
     };
     auto rows = conn(stmt);
     if (rows.is_done())
-        throw std::invalid_argument("measurement item not found in an editable draft");
+        throw std::invalid_argument("measurement item not found in an editable transaction");
     rows.next();
     refresh_transaction_total(conn, transaction_id);
     touch_transaction(conn, transaction_id, employee.nik);
@@ -526,16 +711,18 @@ auto ile::Repository::remove_transaction_item(const Employee &employee, long lon
             DELETE FROM transaction_items
             WHERE id = ? AND transaction_id = ?
               AND EXISTS (
-                  SELECT 1 FROM transactions AS t
-                  WHERE t.id = ? AND t.branch_id = ? AND t.status = 0 AND t.current_step = 2
-              )
+                   SELECT 1 FROM transactions AS t
+                    WHERE t.id = ? AND t.branch_id = ? AND t.status IN (0, 1)
+                      AND t.payment_status = 0 AND t.paid_amount = 0
+                      AND date(t.transaction_date) = date('now', 'localtime')
+               )
             RETURNING id
         )sql",
         {item_id, transaction_id, transaction_id, employee.branch_id},
     };
     auto rows = conn(stmt);
     if (rows.is_done())
-        throw std::invalid_argument("draft measurement item not found");
+        throw std::invalid_argument("measurement item not found in an editable transaction");
     rows.next();
     refresh_transaction_total(conn, transaction_id);
     touch_transaction(conn, transaction_id, employee.nik);
@@ -555,7 +742,9 @@ auto ile::Repository::advance_transaction_to_review(const Employee &employee, lo
             SET current_step = 3,
                 updated_at = datetime('now', 'localtime'),
                 updated_by = (SELECT id FROM employees WHERE nik = ?)
-            WHERE id = ? AND branch_id = ? AND status = 0 AND current_step = 2
+            WHERE id = ? AND branch_id = ? AND status = 1 AND current_step = 2
+              AND payment_status = 0 AND paid_amount = 0
+              AND date(transaction_date) = date('now', 'localtime')
               AND EXISTS (SELECT 1 FROM transaction_items WHERE transaction_id = transactions.id)
             RETURNING id
         )sql",
@@ -580,14 +769,16 @@ auto ile::Repository::return_transaction_to_measurements(const Employee &employe
             SET current_step = 2,
                 updated_at = datetime('now', 'localtime'),
                 updated_by = (SELECT id FROM employees WHERE nik = ?)
-            WHERE id = ? AND branch_id = ? AND status = 0 AND current_step = 3
+            WHERE id = ? AND branch_id = ? AND status = 1 AND current_step = 3
+              AND payment_status = 0 AND paid_amount = 0
+              AND date(transaction_date) = date('now', 'localtime')
             RETURNING id
         )sql",
         {employee.nik, transaction_id, employee.branch_id},
     };
     auto rows = conn(stmt);
     if (rows.is_done())
-        throw std::invalid_argument("reviewable draft transaction not found");
+        throw std::invalid_argument("editable transaction review step not found");
     co_return;
 }
 
@@ -604,12 +795,12 @@ auto ile::Repository::submit_transaction(const Employee &employee, long long tra
                 UPDATE transactions
                 SET subtotal = (SELECT COALESCE(SUM(subtotal), 0) FROM transaction_items WHERE transaction_id = ?),
                     total = MAX(0, (SELECT COALESCE(SUM(subtotal), 0) FROM transaction_items WHERE transaction_id = ?) - discount),
-                    status = 1,
-                    payment_status = 0,
                     current_step = 4,
                     updated_at = datetime('now', 'localtime'),
                     updated_by = (SELECT id FROM employees WHERE nik = ?)
-                WHERE id = ? AND branch_id = ? AND status = 0 AND current_step = 3
+                WHERE id = ? AND branch_id = ? AND status = 1 AND current_step = 3
+                  AND payment_status = 0 AND paid_amount = 0
+                  AND date(transaction_date) = date('now', 'localtime')
                   AND EXISTS (SELECT 1 FROM transaction_items WHERE transaction_id = transactions.id)
                 RETURNING id
             )sql",
@@ -644,17 +835,19 @@ auto ile::Repository::record_transaction_payment(
             R"sql(
                 SELECT total, paid_amount
                 FROM transactions
-                WHERE id = ? AND branch_id = ? AND status = 1
+                WHERE id = ? AND branch_id = ? AND status = 1 AND current_step = 4
+                  AND payment_status != 2
+                  AND date(transaction_date) = date('now', 'localtime')
             )sql",
             {transaction_id, employee.branch_id},
         };
         auto transaction_rows = conn(transaction_stmt);
         if (transaction_rows.is_done())
-            throw std::invalid_argument("pending transaction not found");
+            throw std::invalid_argument("payment-ready transaction not found");
         const auto [total, paid] = transaction_rows.get();
         transaction_rows.next();
-        if (total <= 0 || paid + amount > total)
-            throw std::invalid_argument("payment exceeds the outstanding amount");
+        if (total <= 0 || amount != total - paid)
+            throw std::invalid_argument("payment must settle the full remaining balance");
 
         using PaymentParams                                       = std::tuple<long long, long long, long long>;
         using EmptyRow                                            = std::tuple<>;
@@ -665,24 +858,26 @@ auto ile::Repository::record_transaction_payment(
         auto payment_rows = conn(payment_stmt);
         (void)payment_rows;
 
-        using UpdateParams = std::tuple<long long, long long, long long, std::string_view, long long, long long>;
+        using UpdateParams = std::tuple<long long, std::string_view, long long, long long>;
         using UpdateRow    = std::tuple<long long>;
         cpx::sql::Statement<UpdateParams, UpdateRow> update_stmt = {
             R"sql(
                 UPDATE transactions
                 SET paid_amount = paid_amount + ?,
-                    payment_status = CASE WHEN paid_amount + ? >= total THEN 2 ELSE 1 END,
-                    status = CASE WHEN paid_amount + ? >= total THEN 2 ELSE 1 END,
+                    payment_status = 2,
+                    status = 2,
                     updated_at = datetime('now', 'localtime'),
                     updated_by = (SELECT id FROM employees WHERE nik = ?)
-                WHERE id = ? AND branch_id = ? AND status = 1
+                WHERE id = ? AND branch_id = ? AND status = 1 AND current_step = 4
+                  AND payment_status != 2
+                  AND date(transaction_date) = date('now', 'localtime')
                 RETURNING id
             )sql",
-            {amount, amount, amount, employee.nik, transaction_id, employee.branch_id},
+            {amount, employee.nik, transaction_id, employee.branch_id},
         };
         auto update_rows = conn(update_stmt);
         if (update_rows.is_done())
-            throw std::invalid_argument("pending transaction not found");
+            throw std::invalid_argument("payment-ready transaction not found");
         update_rows.next();
         conn.commit();
     } catch (...) {
@@ -708,7 +903,8 @@ auto ile::Repository::cancel_transaction(const Employee &employee, long long tra
                     updated_at = datetime('now', 'localtime'),
                     updated_by = (SELECT id FROM employees WHERE nik = ?)
                 WHERE id = ? AND branch_id = ?
-                  AND (status = 0 OR (status = 1 AND paid_amount = 0))
+                  AND status IN (0, 1) AND payment_status = 0 AND paid_amount = 0
+                  AND date(transaction_date) = date('now', 'localtime')
                 RETURNING id
             )sql",
             {employee.nik, transaction_id, employee.branch_id},
@@ -753,7 +949,9 @@ auto ile::Repository::update_transaction_photo(
             WHERE id = ? AND transaction_id = ?
               AND EXISTS (
                   SELECT 1 FROM transactions AS t
-                  WHERE t.id = ? AND t.branch_id = ? AND t.status = 0 AND t.current_step = 2
+                    WHERE t.id = ? AND t.branch_id = ? AND t.status IN (0, 1)
+                      AND t.payment_status = 0 AND t.paid_amount = 0
+                     AND date(t.transaction_date) = date('now', 'localtime')
               )
             RETURNING id
         )sql",
@@ -761,8 +959,9 @@ auto ile::Repository::update_transaction_photo(
     };
     auto rows = conn(stmt);
     if (rows.is_done())
-        throw std::invalid_argument("measurement item not found in an editable draft");
+        throw std::invalid_argument("measurement item not found in an editable transaction");
     rows.next();
+    refresh_transaction_total(conn, transaction_id);
     touch_transaction(conn, transaction_id, employee.nik);
     co_return;
 }

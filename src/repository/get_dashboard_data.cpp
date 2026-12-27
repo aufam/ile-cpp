@@ -6,7 +6,7 @@ module ile;
 import cpx;
 
 // just so that clangd not complaining on mac
-static boost::asio::awaitable<void> foo [[maybe_unused]](ile::ConnectionPool &pool) {
+static boost::asio::awaitable<void> foo [[maybe_unused]] (ile::ConnectionPool &pool) {
     auto [conn, release] = co_await pool.acquire();
     cpx::defer _         = release;
 }
@@ -28,7 +28,15 @@ auto ile::Repository::get_dashboard_data(const Employee &employee) -> boost::asi
                 COALESCE(SUM(CASE WHEN type = 0 THEN total ELSE 0 END), 0),
                 COALESCE(SUM(CASE WHEN type = 1 THEN 1 ELSE 0 END), 0),
                 COALESCE(SUM(CASE WHEN type = 1 THEN total ELSE 0 END), 0),
-                COALESCE(SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END), 0)
+                COALESCE(SUM(CASE
+                    WHEN t.status NOT IN (2, 3)
+                     AND EXISTS (
+                         SELECT 1
+                         FROM transaction_items AS item
+                         WHERE item.transaction_id = t.id
+                     )
+                    THEN 1 ELSE 0
+                END), 0)
             FROM transactions AS t
             WHERE date(t.transaction_date) = date('now', 'localtime')
               AND (

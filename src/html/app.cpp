@@ -21,7 +21,7 @@ static auto role_name(ile::Role role) -> std::string {
 
 static auto branch_name(ile::Role role, const ile::Branch &branch) -> std::string {
     if (role == ile::Role::Management || role == ile::Role::HR)
-        return "Seluruh cabang";
+        return "All branches";
 
     return branch.name;
 }
@@ -42,59 +42,76 @@ static auto initials(const std::string &name) -> std::string {
 static auto page_copy(ile::Page page, std::string &title, std::string &subtitle) -> void {
     switch (page) {
     case ile::Page::Dashboard:
-        title    = "Ringkasan";
-        subtitle = "Pantau aktivitas dan kondisi operasional hari ini.";
+        title    = "Dashboard";
+        subtitle = "Today's sales, purchases, and transaction recap.";
         break;
     case ile::Page::Transactions:
-        title    = "Transaksi";
-        subtitle = "Kelola pembelian dan penjualan di cabang.";
+        title    = "Transaction History";
+        subtitle = "Review transactions for your branch or organization.";
         break;
     case ile::Page::Queue:
-        title    = "Antrian Transaksi";
-        subtitle = "Pantau transaksi yang menunggu dan sedang diproses.";
+        title    = "Transaction Queue";
+        subtitle = "Review transactions awaiting follow-up.";
         break;
     case ile::Page::Attendance:
-        title    = "Absensi";
-        subtitle = "Check-in dan check-out dengan verifikasi wajah langsung.";
+        title    = "Attendance";
+        subtitle = "Review attendance records.";
         break;
     case ile::Page::Calendar:
-        title    = "Kalender Absensi";
-        subtitle = "Lihat jadwal dan riwayat kehadiran.";
+        title    = "Attendance Calendar";
+        subtitle = "Review attendance schedules and history.";
         break;
     case ile::Page::Performance:
-        title    = "Kinerja";
-        subtitle = "Pantau pencapaian karyawan dan cabang.";
+        title    = "Performance";
+        subtitle = "Review employee and branch performance.";
         break;
     case ile::Page::Employees:
-        title    = "Karyawan";
-        subtitle = "Kelola informasi dan akses karyawan.";
+        title    = "Add Employee";
+        subtitle = "Create employee accounts and manage access.";
         break;
     case ile::Page::Prices:
-        title    = "Harga Produk";
-        subtitle = "Kelola harga produk sesuai cakupan cabang.";
+        title    = "Catalog";
+        subtitle = "Review and update daily branch prices.";
         break;
     case ile::Page::Notifications:
-        title    = "Notifikasi";
-        subtitle = "Pembaruan penting untuk operasional.";
+        title    = "Notifications";
+        subtitle = "Important operational updates.";
         break;
     case ile::Page::Branches:
-        title    = "Cabang";
-        subtitle = "Ringkasan dan pengelolaan cabang.";
+        title    = "Branches";
+        subtitle = "Review branch information.";
         break;
     case ile::Page::Presentation:
-        title    = "Presentasi Hasil";
-        subtitle = "Pilih hasil transaksi untuk ditampilkan kepada pelanggan.";
+        title    = "Presentation";
+        subtitle = "Prepare appraisal results for customers.";
         break;
     }
 }
 
 auto ile::html::App(Page page, const Employee &employee, const Branch &branch, std::string content) -> std::string {
+    std::string page_title, subtitle;
+    page_copy(page, page_title, subtitle);
+    return App(page, employee, branch, std::move(content), std::move(page_title), std::move(subtitle));
+}
+
+auto ile::html::App(
+    Page page, const Employee &employee, const Branch &branch, std::string content, std::string page_title, std::string subtitle
+) -> std::string {
+    return App(page, employee, branch, std::move(content), std::move(page_title), std::move(subtitle), false);
+}
+
+auto ile::html::App(
+    Page            page,
+    const Employee &employee,
+    const Branch   &branch,
+    std::string     content,
+    std::string     page_title,
+    std::string     subtitle,
+    bool            customer_entry_active
+) -> std::string {
     const std::string employee_role     = ::role_name(employee.role);
     const std::string active_branch     = ::branch_name(employee.role, branch);
     const std::string employee_initials = ::initials(employee.name);
-
-    std::string page_title, subtitle;
-    page_copy(page, page_title, subtitle);
 
     std::string app = div_<>(
         (id = "app-shell", class_ = "app-shell", data_role = employee_role),
@@ -104,29 +121,29 @@ auto ile::html::App(Page page, const Employee &employee, const Branch &branch, s
                 img<(src = "favicon.png", alt = "ILE — I Love Emas")>,
                 span<>{
                     b<>{"I LOVE EMAS"},
-                    span<>{"OPERASIONAL CABANG"},
+                    span<>{"BRANCH OPERATIONS"},
                 }
             ),
 
             div_<(class_ = "branch-switcher")>(
-                span<(class_ = "branch-switcher-label")>{"CABANG AKTIF"},
+                span<(class_ = "branch-switcher-label")>{"ACTIVE BRANCH"},
                 strong<>{active_branch},
                 span<(class_ = "branch-chevron")>{"⌄"}
             ),
 
-            nav<(class_ = "side-nav", aria_label = "Navigasi utama")>(
-                navigation_links(page, employee.role),
+            nav<(class_ = "side-nav", aria_label = "Main navigation")>(
+                navigation_links(page, employee.role, customer_entry_active),
 
                 div_<(class_ = "nav-gap")>{},
                 div_<(class_ = "sidebar-live role-branch-only")>{
                     span<(class_ = "live-pulse")>{},
-                    span<>(strong<>{"Sinkronisasi cabang"}, small<>{"Pola WebSocket demo"}),
+                    span<>(strong<>{"Branch updates"}, small<>{"Live transaction recap"}),
                 },
 
                 div_<(class_ = "shell-user")>{
                     span<(class_ = "avatar")>{employee_initials},
                     span<(class_ = "who")>(b<>{employee.name}, span<>{employee_role}),
-                    a<(class_ = "user-menu", href = "logout", aria_label = "Keluar")>{"Logout"},
+                    a<(class_ = "user-menu", href = "logout", aria_label = "Log out")>{"Logout"},
                 }
             ),
         },
@@ -134,32 +151,32 @@ auto ile::html::App(Page page, const Employee &employee, const Branch &branch, s
         div_<(class_ = "shell-main")>(
             header<(class_ = "topbar")>(
                 details<(class_ = "mobile-menu")>(
-                    summary<(class_ = "mobile-menu-toggle", aria_label = "Buka atau tutup navigasi")>(
+                    summary<(class_ = "mobile-menu-toggle", aria_label = "Open or close navigation")>(
                         span<(class_ = "mobile-menu-icon")>{"☰"}, span<>{"Menu"}
                     ),
                     aside<(class_ = "mobile-drawer")>(
-                        div_<(class_ = "mobile-drawer-identity")>(
+                        div_<(class_ = "mobile-drawer-branch")>(small<>{"ACTIVE BRANCH"}, strong<>{active_branch}),
+                        nav<(class_ = "side-nav mobile-drawer-nav", aria_label = "Main navigation")>{
+                            navigation_links(page, employee.role, customer_entry_active)
+                        },
+                        div_<(class_ = "shell-user mobile-drawer-user")>(
                             span<(class_ = "avatar")>{employee_initials},
-                            span<(class_ = "mobile-drawer-who")>(b<>{employee.name}, small<>{employee_role})
-                        ),
-                        div_<(class_ = "mobile-drawer-branch")>(small<>{"CABANG AKTIF"}, strong<>{active_branch}),
-                        nav<(class_ = "side-nav mobile-drawer-nav", aria_label = "Navigasi utama")>{
-                            navigation_links(page, employee.role)
-                        }
+                            span<(class_ = "who")>(b<>{employee.name}, span<>{employee_role}),
+                            a<(class_ = "user-menu", href = "logout", aria_label = "Log out")>{"Logout"}
+                        )
                     )
                 ),
                 div_<(class_ = "topbar-heading")>(
-                    span<(class_ = "breadcrumb")>{"ILE / Operasional"}, h1<>{page_title}, p<(class_ = "sub")>{subtitle}
+                    span<(class_ = "breadcrumb")>{"ILE / Operations"}, h1<>{page_title}, p<(class_ = "sub")>{subtitle}
                 ),
                 div_<(class_ = "spacer")>{},
-                span<(class_ = "mobile-role-badge", aria_label = "Peran aktif")>{employee_role},
                 div_<(class_ = "topbar-branch")>(
                     span<(class_ = "branch-avatar")>{
                         employee.role == Role::Management ? "Management"
                         : employee.role == Role::HR       ? "HR"
                                                           : branch.name
                     },
-                    span<>(strong<>{active_branch}, small<>{"Cabang aktif"})
+                    span<>(strong<>{active_branch}, small<>{"Active branch"})
                 )
 
                 // TODO implement notifications

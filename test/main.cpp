@@ -153,7 +153,7 @@ static auto render_transaction_page(ile::Repository &repo, std::string_view page
         co_return true;
     }
 
-    if (page == "transaction-detail" || page == "transaction-detail-customer" || page == "transaction-detail-add" ||
+    if (page == "transaction-detail" || page == "transaction-detail-customer" ||
         page == "transaction-detail-review" || page == "transaction-detail-payment") {
         const auto transactions = co_await repo.get_transactions(employee);
         if (transactions.empty())
@@ -161,8 +161,7 @@ static auto render_transaction_page(ile::Repository &repo, std::string_view page
         const auto transaction = co_await repo.get_transaction(employee, transactions.front().id);
         const auto catalog     = co_await repo.get_catalog_items();
         const std::string_view step =
-            page == "transaction-detail-add"       ? "add"
-            : page == "transaction-detail-review"  ? "review"
+            page == "transaction-detail-review"    ? "review"
             : page == "transaction-detail-payment" ? "payment"
                                                    : "customer";
         fmt::println("{}", ile::html::TransactionDetail(employee, branch, transaction, catalog, step));
@@ -375,36 +374,32 @@ static auto exercise_transaction_workflow(ile::Repository &repo) -> boost::asio:
     auto draft  = co_await repo.get_transaction(employee, transaction_id);
     auto branch = co_await repo.get_branch(employee.branch_id);
 
-    // Default step should be customer details with clickable stepper links and no removed controls.
+    // Default step should be customer details with 3 clickable stepper links, Add item button, and no removed controls.
     const auto customer_html = ile::html::TransactionDetail(employee, branch, draft, catalog);
     if (customer_html.find("href=\"transactions?id=" + std::to_string(transaction_id) + "&step=customer\"") ==
-            std::string::npos ||
-        customer_html.find("href=\"transactions?id=" + std::to_string(transaction_id) + "&step=add\"") ==
             std::string::npos ||
         customer_html.find("href=\"transactions?id=" + std::to_string(transaction_id) + "&step=review\"") ==
             std::string::npos ||
         customer_html.find("href=\"transactions?id=" + std::to_string(transaction_id) + "&step=payment\"") ==
-            std::string::npos)
-        throw std::runtime_error("stepper does not contain clickable step links with relative URLs");
+            std::string::npos ||
+        customer_html.find("step=add") != std::string::npos)
+        throw std::runtime_error("stepper should contain only customer, review, and payment links with relative URLs");
     if (customer_html.find("transaction-customer-form") == std::string::npos ||
+        customer_html.find("value=\"add-item\"") == std::string::npos ||
         customer_html.find("transaction-upload-form") != std::string::npos ||
         customer_html.find("Mark ready for presentation") != std::string::npos)
         throw std::runtime_error("customer step rendered unexpected controls");
     if (customer_html.find("href=\"presentation?id=" + std::to_string(transaction_id) + "\"") == std::string::npos)
         throw std::runtime_error("draft transaction should allow opening presentation");
 
-    // Add step should contain only Catalog item and Estimated value.
-    const auto add_html = ile::html::TransactionDetail(employee, branch, draft, catalog, "add");
-    if (add_html.find("name=\"item_id\"") == std::string::npos || add_html.find("name=\"subtotal\"") == std::string::npos ||
-        add_html.find("name=\"weight_grams\"") != std::string::npos ||
-        add_html.find("name=\"purity_percent\"") != std::string::npos)
-        throw std::runtime_error("add step should only ask for catalog item and estimated value");
+    // Requesting removed step=add should fall back to customer details.
+    const auto removed_add_html = ile::html::TransactionDetail(employee, branch, draft, catalog, "add");
+    if (removed_add_html.find("transaction-customer-form") == std::string::npos)
+        throw std::runtime_error("removed step=add should default back to customer details");
 
-    // Add an item with incomplete measurement (weight=0, purity=0).
-    const auto quick_item_id = co_await repo.add_transaction_item(
-        employee, transaction_id, catalog.front().id, 0, 0.0, ile::ItemCondition::Standard, 0, 150000, ""
-    );
-    auto quick_review = co_await repo.get_transaction(employee, transaction_id);
+    // Add item button creates an unmeasured item linked to today's latest price list.
+    const auto quick_item_id = co_await repo.add_transaction_item(employee, transaction_id);
+    auto       quick_review  = co_await repo.get_transaction(employee, transaction_id);
     const auto quick_review_html = ile::html::TransactionDetail(employee, branch, quick_review, catalog, "review");
     if (quick_review_html.find("transaction-upload-form") != std::string::npos ||
         quick_review_html.find("Mark ready for presentation") != std::string::npos ||
@@ -413,7 +408,8 @@ static auto exercise_transaction_workflow(ile::Repository &repo) -> boost::asio:
         quick_review_html.find("Foto hasil XRF") == std::string::npos ||
         quick_review_html.find("transaction-photo-placeholder") == std::string::npos ||
         quick_review_html.find("photo-upload-form") == std::string::npos ||
-        quick_review_html.find("transaction-item-edit-form") == std::string::npos)
+        quick_review_html.find("transaction-item-edit-form") == std::string::npos ||
+        quick_review_html.find("name=\"catalog_item_id\"") == std::string::npos)
         throw std::runtime_error("review step is missing expected cards, SVG placeholders, upload forms, or editor");
 
     // Presentation list should include incomplete transactions.
@@ -423,42 +419,74 @@ static auto exercise_transaction_workflow(ile::Repository &repo) -> boost::asio:
         }))
         throw std::runtime_error("incomplete transaction should appear in presentable transactions");
 
-    // Remove the quick item and test full measurement + photo upload + payment without step gating.
-    co_await repo.remove_transaction_item(employee, transaction_id, quick_item_id);
+    // Verify gold vs non-gold auto-calculation and latest daily price list selection.
+    auto find_catalog_id = [&](std::string_view name, std::string_view variant) -> long long {
+        for (const auto &entry : catalog)
+            if (entry.name == name && entry.variant == variant)
+                return entry.id;
+        throw std::runtime_error("required catalog item missing for smoke test");
+    };
+    const auto gold_id     = find_catalog_id("Gold Bar", "LM Certi 2026");
+    const auto silver_id   = find_catalog_id("Silver", "High");
+    const auto tantalum_id = find_catalog_id("Tantalum", "Standard");
 
-    const auto item_id = co_await repo.add_transaction_item(
-        employee,
-        transaction_id,
-        catalog.front().id,
-        12500,
-        0.916,
-        ile::ItemCondition::Good,
-        0,
-        250000,
-        "Workflow smoke measurement"
+    const auto leader = co_await repo.get_employee_by_nik("002");
+    co_await repo.publish_branch_prices(
+        leader, employee.branch_id, {{gold_id, 1000000}, {silver_id, 20000}, {tantalum_id, 300000000}}
     );
-    co_await repo.update_transaction_photo(
-        employee, transaction_id, item_id, ile::MeasurementPhotoKind::Jewelry, "images/appraisal/workflow-jewelry.png"
+    // Publish a second price list on the same day; the latest one must apply.
+    co_await repo.publish_branch_prices(
+        leader, employee.branch_id, {{gold_id, 1200000}, {silver_id, 30000}, {tantalum_id, 400000000}}
     );
-    co_await repo.update_transaction_photo(
-        employee, transaction_id, item_id, ile::MeasurementPhotoKind::Scale, "images/appraisal/workflow-scale.png"
+
+    // Gold: unit_price * weight_grams (purity does NOT multiply gold).
+    co_await repo.update_transaction_item(
+        employee, transaction_id, quick_item_id, gold_id, 10000, 0.75, ile::ItemCondition::Good, 0, "Gold test"
     );
-    co_await repo.update_transaction_photo(
-        employee, transaction_id, item_id, ile::MeasurementPhotoKind::Xrf, "images/appraisal/workflow-xrf.png"
+    auto gold_check = co_await repo.get_transaction(employee, transaction_id);
+    if (gold_check.items.front().name != "Gold Bar" || gold_check.items.front().subtotal != 12000000)
+        throw std::runtime_error("gold estimated price should multiply latest daily price by weight only");
+
+    // Edit item category to Silver (non-gold): unit_price * weight_grams * purity.
+    co_await repo.update_transaction_item(
+        employee, transaction_id, quick_item_id, silver_id, 10000, 0.80, ile::ItemCondition::Good, 0, "Silver test"
     );
+    auto silver_check = co_await repo.get_transaction(employee, transaction_id);
+    if (silver_check.items.front().name != "Silver" || silver_check.items.front().variant != "High" ||
+        silver_check.items.front().subtotal != 240000)
+        throw std::runtime_error("non-gold estimated price should multiply latest daily price by weight and purity");
+
+    // Edit item category to Tantalum (non-gold, kg unit): unit_price * (weight_grams/1000) * purity.
+    co_await repo.update_transaction_item(
+        employee, transaction_id, quick_item_id, tantalum_id, 100000, 0.90, ile::ItemCondition::Good, 0, "Tantalum test"
+    );
+    auto tantalum_check = co_await repo.get_transaction(employee, transaction_id);
+    if (tantalum_check.items.front().name != "Tantalum" || tantalum_check.items.front().subtotal != 36000000)
+        throw std::runtime_error("kg-unit non-gold estimated price calculation failed");
+
+    // Restore to gold item and upload all 3 photos, then complete payment directly from Payment step.
     co_await repo.update_transaction_item(
         employee,
         transaction_id,
-        item_id,
+        quick_item_id,
+        gold_id,
         12500,
         0.916,
         ile::ItemCondition::Good,
         0,
-        260000,
         "Measurement reviewed by another staff member"
     );
+    co_await repo.update_transaction_photo(
+        employee, transaction_id, quick_item_id, ile::MeasurementPhotoKind::Jewelry, "images/appraisal/workflow-jewelry.png"
+    );
+    co_await repo.update_transaction_photo(
+        employee, transaction_id, quick_item_id, ile::MeasurementPhotoKind::Scale, "images/appraisal/workflow-scale.png"
+    );
+    co_await repo.update_transaction_photo(
+        employee, transaction_id, quick_item_id, ile::MeasurementPhotoKind::Xrf, "images/appraisal/workflow-xrf.png"
+    );
     auto review = co_await repo.get_transaction(employee, transaction_id);
-    if (review.items.empty() || review.items.front().xrf_photo.empty())
+    if (review.items.empty() || review.items.front().xrf_photo.empty() || review.items.front().subtotal != 15000000)
         throw std::runtime_error("transaction review data did not persist");
 
     // Payment should work directly from the Payment step without marking ready/confirming first.
@@ -470,11 +498,11 @@ static auto exercise_transaction_workflow(ile::Repository &repo) -> boost::asio:
     const auto completed = co_await repo.get_transaction(employee, transaction_id);
     if (completed.status != ile::TransactionStatus::Completed)
         throw std::runtime_error("transaction workflow did not complete");
-    for (std::string_view step : {"customer", "add", "review", "payment"}) {
+    for (std::string_view step : {"customer", "review", "payment"}) {
         const auto completed_html = ile::html::TransactionDetail(employee, branch, completed, catalog, step);
         if (completed_html.find("transaction-customer-form") != std::string::npos ||
             completed_html.find("transaction-item-edit-form") != std::string::npos ||
-            completed_html.find("transaction-add-form") != std::string::npos ||
+            completed_html.find("value=\"add-item\"") != std::string::npos ||
             completed_html.find("photo-upload-form") != std::string::npos ||
             completed_html.find("transaction-payment-form") != std::string::npos)
             throw std::runtime_error("completed transaction detail still exposes editing or payment controls");
@@ -502,9 +530,30 @@ static auto exercise_transaction_workflow(ile::Repository &repo) -> boost::asio:
     co_return true;
 }
 
+static auto exercise_missing_today_price(ile::Repository &repo) -> boost::asio::awaitable<bool> {
+    const auto employee       = co_await repo.get_employee_by_nik("001");
+    const auto transaction_id = co_await repo.create_transaction_draft(
+        employee, "no-price-001", "No Price Test", "instagram", ile::TransactionType::Purchase
+    );
+    bool rejected = false;
+    try {
+        co_await repo.add_transaction_item(employee, transaction_id);
+    } catch (const std::invalid_argument &) {
+        rejected = true;
+    }
+    if (!rejected)
+        throw std::runtime_error("adding an item must fail when today's price list is not set");
+    const auto after = co_await repo.get_transaction(employee, transaction_id);
+    if (!after.items.empty())
+        throw std::runtime_error("failed add-item must not persist an item");
+    co_return true;
+}
+
 static auto render_page(ile::Repository &repo, std::string_view page) -> boost::asio::awaitable<bool> {
     if (page == "workflow-smoke")
         co_return co_await exercise_transaction_workflow(repo);
+    if (page == "missing-price-smoke")
+        co_return co_await exercise_missing_today_price(repo);
     if (page == "prices-smoke")
         co_return co_await exercise_price_workflow(repo);
     if (page == "employees-smoke")
@@ -525,20 +574,21 @@ int main(int argc, char **argv) {
         std::fprintf(
             stderr,
             "Usage: test dashboard-{staff|leader|management|hr} | transactions | "
-            "transaction-detail[-{customer|add|review|payment}] | presentation | "
+            "transaction-detail[-{customer|review|payment}] | presentation | "
             "customer-presentation | add-customer | transactions-filter | transactions-hr | "
             "transactions-management | "
             "employees-{management|hr|head-office} | employees-smoke | "
             "prices-{staff|leader|management|hr} | "
             "attendance-{checkin|checkout} | "
-            "prices-smoke | workflow-smoke\n"
+            "prices-smoke | workflow-smoke | missing-price-smoke\n"
         );
         return 2;
     }
 
     const auto  page          = std::string_view(argv[1]);
     const auto *database_path = std::getenv("ILE_DATABASE_PATH");
-    if ((page == "workflow-smoke" || page == "prices-smoke" || page == "employees-smoke") && database_path == nullptr) {
+    if ((page == "workflow-smoke" || page == "missing-price-smoke" || page == "prices-smoke" || page == "employees-smoke") &&
+        database_path == nullptr) {
         std::fprintf(stderr, "workflow smoke tests require ILE_DATABASE_PATH to point to a disposable database copy\n");
         return 2;
     }

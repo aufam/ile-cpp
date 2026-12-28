@@ -45,7 +45,7 @@ static auto transaction_page_url(long long transaction_id) -> std::string {
 }
 
 static auto normalize_transaction_step(std::string_view step) -> std::string_view {
-    if (step == "add" || step == "review" || step == "payment" || step == "customer")
+    if (step == "review" || step == "payment" || step == "customer")
         return step;
     return "customer";
 }
@@ -506,9 +506,8 @@ namespace ile::html {
         const bool completed = transaction.status == TransactionStatus::Completed;
         const auto stepper   = nav<(class_ = "stepper", aria_label = "Transaction steps")>(
             stepper_link(1, "customer", "Customer details", !transaction.customer_name.empty()),
-            stepper_link(2, "add", "Add new", !transaction.items.empty()),
-            stepper_link(3, "review", "Review", completed),
-            stepper_link(4, "payment", "Payment", completed)
+            stepper_link(2, "review", "Review", !transaction.items.empty() && completed),
+            stepper_link(3, "payment", "Payment", completed)
         );
 
         std::string step_panel;
@@ -604,84 +603,22 @@ namespace ile::html {
                     )
                 );
             }
-        } else if (active_step == "add") {
-            if (can_edit) {
-                std::string catalog_options;
-                for (const auto &item : catalog) {
-                    catalog_options += option<>(
-                        value = std::to_string(item.id),
-                        escape_html(item.name + (item.variant.empty() ? "" : " · " + item.variant))
-                    );
-                }
-
-                const std::string added_summary =
-                    transaction.items.empty() ? std::string{}
-                                              : div_<(class_ = "transaction-added-summary")>(
-                                                    span<>{
-                                                        std::to_string(transaction.items.size()) +
-                                                        (transaction.items.size() == 1 ? " item added to this transaction."
-                                                                                       : " items added to this transaction.")
-                                                    },
-                                                    a<>(class_ = "btn secondary sm",
-                                                        href   = transaction_step_url(transaction.id, "review"),
-                                                        "Open Review →")
-                                                );
-
-                step_panel = section<(class_ = "card pad transaction-step-card")>(
-                    div_<(class_ = "transaction-panel-heading")>(
-                        span<(class_ = "eyebrow")>{"STEP 2"},
-                        h3<>{"Add new item"},
-                        p<>{"Select the catalog item and enter the estimated value. Complete measurements and photos in Review."}
-                    ),
-                    form<>(
-                        class_  = "transaction-form transaction-add-form",
-                        action  = step_url,
-                        method  = "post",
-                        hx_post = step_url,
-                        form_hidden("action", "add-item"),
-                        div_<(class_ = "form-grid transaction-add-grid")>(
-                            form_field(
-                                "Catalog item",
-                                mup::html::select<>(name = "item_id", class_ = "select", required, std::move(catalog_options))
-                            ),
-                            form_field(
-                                "Estimated value (IDR)",
-                                input<>(
-                                    type   = "number",
-                                    name   = "subtotal",
-                                    class_ = "input",
-                                    min    = "1",
-                                    step   = "1",
-                                    required,
-                                    placeholder = "Enter the estimated value"
-                                )
-                            )
-                        ),
-                        div_<(class_ = "form-actions transaction-step-actions")>(
-                            button<(class_ = "btn primary", type = "submit")>{"Add item"}
-                        )
-                    ),
-                    added_summary
-                );
-            } else {
-                step_panel = section<(class_ = "card pad transaction-step-card")>(
-                    div_<(class_ = "transaction-panel-heading")>(
-                        span<(class_ = "eyebrow")>{"READ ONLY"},
-                        h3<>{"Cannot add new items"},
-                        p<>{"This transaction can no longer be modified."}
-                    ),
-                    div_<(class_ = "form-actions transaction-step-actions")>(a<>(
-                        class_ = "btn secondary", href = transaction_step_url(transaction.id, "review"), "View items in Review"
-                    ))
-                );
-            }
         } else if (active_step == "review") {
             std::string item_cards;
             for (const auto &item : transaction.items) {
                 std::string remove_button;
                 std::string measurement_editor;
                 if (can_edit) {
-                    remove_button = form<>(
+                    std::string catalog_options;
+                    for (const auto &catalog_item : catalog) {
+                        catalog_options += option<>(
+                            value    = std::to_string(catalog_item.id),
+                            selected = (catalog_item.id == item.item_id),
+                            escape_html(catalog_item.name + (catalog_item.variant.empty() ? "" : " · " + catalog_item.variant))
+                        );
+                    }
+                    const bool needs_measurement = item.weight_mg == 0 && item.purity == 0.0;
+                    remove_button                = form<>(
                         class_  = "inline-form",
                         action  = step_url,
                         method  = "post",
@@ -690,7 +627,9 @@ namespace ile::html {
                         form_hidden("item_id", std::to_string(item.id)),
                         button<(class_ = "btn danger ghost sm", type = "submit")>{"Hapus item"}
                     );
-                    measurement_editor = details<(class_ = "transaction-edit-details")>(
+                    measurement_editor = details<>(
+                        class_ = "transaction-edit-details",
+                        open   = needs_measurement,
                         summary<>{"Ubah hasil pengukuran"},
                         form<>(
                             class_  = "form-grid transaction-item-edit-form",
@@ -699,6 +638,15 @@ namespace ile::html {
                             hx_post = step_url,
                             form_hidden("action", "update-item"),
                             form_hidden("item_id", std::to_string(item.id)),
+                            form_field(
+                                "Item & kategori",
+                                mup::html::select<>(
+                                    name   = "catalog_item_id",
+                                    class_ = "select",
+                                    required,
+                                    std::move(catalog_options)
+                                )
+                            ),
                             form_field(
                                 "Berat (gram)",
                                 input<>(
@@ -741,18 +689,6 @@ namespace ile::html {
                                 )
                             ),
                             form_field(
-                                "Nilai hasil taksiran (Rp)",
-                                input<>(
-                                    type   = "number",
-                                    name   = "subtotal",
-                                    class_ = "input",
-                                    min    = "1",
-                                    step   = "1",
-                                    value  = std::to_string(item.subtotal),
-                                    required
-                                )
-                            ),
-                            form_field(
                                 "Adjustment (IDR)",
                                 input<>(
                                     type   = "number",
@@ -773,6 +709,10 @@ namespace ile::html {
                                     escape_html(item.appraisal_notes)
                                 )
                             ),
+                            p<(class_ = "transaction-price-hint")>{
+                                "Nilai taksiran saat ini: " + format_idr(item.subtotal) +
+                                ". Dihitung otomatis dari harga terbaru hari ini (emas: harga × berat; non-emas: harga × berat × kadar)."
+                            },
                             button<(class_ = "btn secondary", type = "submit")>{"Simpan perubahan"}
                         )
                     );
@@ -806,17 +746,16 @@ namespace ile::html {
                 item_cards = div_<(class_ = "empty compact-empty")>(
                     span<(class_ = "icon")>{"◇"},
                     h4<>{"Belum ada hasil pengukuran"},
-                    p<>{"Tambahkan item terlebih dahulu di langkah Add new."},
-                    can_edit ? a<>(class_ = "btn primary sm", href = transaction_step_url(transaction.id, "add"), "Add new item")
-                             : std::string{}
+                    p<>{can_edit ? "Klik tombol Add item di bagian atas untuk menambahkan item baru."
+                                 : "Belum ada item pada transaksi ini."}
                 );
             }
 
             step_panel = section<(class_ = "card pad")>(
                 div_<(class_ = "transaction-panel-heading")>(
-                    span<(class_ = "eyebrow")>{"STEP 3"},
+                    span<(class_ = "eyebrow")>{"STEP 2"},
                     h3<>{"Review & measurements"},
-                    p<>{can_edit ? "Edit measurement details in place and upload or replace each photo directly below its slot."
+                    p<>{can_edit ? "Select the item category after XRF, enter weight and purity, and upload photos below each slot. Estimated price is calculated automatically from today's latest price list."
                                  : "Measurement details and photos recorded for this transaction."}
                 ),
                 div_<(class_ = "transaction-measurement-list")>{std::move(item_cards)}
@@ -837,18 +776,18 @@ namespace ile::html {
                 if (transaction.items.empty() || outstanding <= 0) {
                     step_panel = section<(class_ = "card pad transaction-payment-panel")>(
                         div_<(class_ = "transaction-panel-heading")>(
-                            span<(class_ = "eyebrow")>{"STEP 4"},
+                            span<(class_ = "eyebrow")>{"STEP 3"},
                             h3<>{"Payment"},
-                            p<>{"Add at least one item with an estimated value before recording payment."}
+                            p<>{"Add an item and complete its measurement in Review before recording payment."}
                         ),
                         div_<(class_ = "form-actions transaction-step-actions")>(
-                            a<>(class_ = "btn primary", href = transaction_step_url(transaction.id, "add"), "Add new item")
+                            a<>(class_ = "btn primary", href = transaction_step_url(transaction.id, "review"), "Open Review")
                         )
                     );
                 } else {
                     step_panel = section<(class_ = "card pad transaction-payment-panel")>(
                         div_<(class_ = "transaction-panel-heading")>(
-                            span<(class_ = "eyebrow")>{"STEP 4"},
+                            span<(class_ = "eyebrow")>{"STEP 3"},
                             h3<>{"Complete this transaction"},
                             p<>{"Record the full remaining balance; partial payment is not available."}
                         ),
@@ -897,6 +836,19 @@ namespace ile::html {
             }
         }
 
+        std::string add_item_action;
+        if (can_edit) {
+            const auto review_url = transaction_step_url(transaction.id, "review");
+            add_item_action       = form<>(
+                class_  = "inline-form",
+                action  = review_url,
+                method  = "post",
+                hx_post = review_url,
+                form_hidden("action", "add-item"),
+                button<(class_ = "btn primary", type = "submit")>{"Add item"}
+            );
+        }
+
         std::string present_link;
         if (transaction.status != TransactionStatus::Cancelled) {
             const auto presentation_url = presentation_page_url(transaction.id);
@@ -914,7 +866,9 @@ namespace ile::html {
                         escape_html(branch.name.empty() ? transaction.branch_name : branch.name)
                     }
                 ),
-                div_<(class_ = "action-row")>(transaction_record_badge(transaction), std::move(present_link))
+                div_<(class_ = "action-row")>(
+                    transaction_record_badge(transaction), std::move(add_item_action), std::move(present_link)
+                )
             ),
             stepper,
             section<(class_ = "card pad transaction-overview-card")>(div_<(class_ = "detail-summary")>(

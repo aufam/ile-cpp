@@ -945,6 +945,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 .transaction-measurement-facts small { color: var(--ink-500); font-size: 10px; }
 .transaction-measurement-facts strong { font-size: 12px; }
 .transaction-appraisal-note { margin-top: 10px; color: var(--ink-700); font-size: 12px; }
+.transaction-price-hint {
+  grid-column: 1 / -1; margin: 2px 0 0; padding: 9px 11px;
+  border: 1px solid #dbeafe; border-radius: 9px; background: var(--blue-050);
+  color: var(--blue-700); font-size: 11px; line-height: 1.45;
+}
 .transaction-photo-empty { margin-top: 10px; color: var(--ink-500); font-size: 11px; }
 .transaction-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; gap: 12px; }
 .transaction-photo {

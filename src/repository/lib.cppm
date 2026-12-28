@@ -129,7 +129,10 @@ export namespace ile {
             TransactionType  type
         );
 
-        /// Adds a measured item and snapshots the catalog description and variant.
+        /// Adds an unmeasured item linked to today's latest branch price list; throws if today's price is not set.
+        boost::asio::awaitable<long long> add_transaction_item(const Employee &employee, long long transaction_id);
+
+        /// Adds a measured item priced from today's latest branch price list.
         boost::asio::awaitable<long long> add_transaction_item(
             const Employee  &employee,
             long long        transaction_id,
@@ -138,20 +141,19 @@ export namespace ile {
             double           purity,
             ItemCondition    condition,
             long long        adjustment,
-            long long        subtotal,
             std::string_view appraisal_notes
         );
 
-        /// Corrects an existing measurement while the transaction remains editable.
+        /// Updates item selection, measurements, and recalculates subtotal from today's latest branch price list.
         boost::asio::awaitable<void> update_transaction_item(
             const Employee  &employee,
             long long        transaction_id,
             long long        transaction_item_id,
+            long long        item_id,
             long long        weight_mg,
             double           purity,
             ItemCondition    condition,
             long long        adjustment,
-            long long        subtotal,
             std::string_view appraisal_notes
         );
 

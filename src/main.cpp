@@ -177,7 +177,7 @@ int main() {
             if (transaction_id <= 0)
                 throw std::invalid_argument("choose a valid transaction");
             const auto raw_step = c.url.params().get_or("step", "customer");
-            const auto step     = (raw_step == "add" || raw_step == "review" || raw_step == "payment" || raw_step == "customer")
+            auto       step     = (raw_step == "review" || raw_step == "payment" || raw_step == "customer")
                                       ? std::string(raw_step)
                                       : std::string("customer");
 
@@ -193,16 +193,18 @@ int main() {
                     request->get_or("customer_source", ""),
                     static_cast<ile::TransactionType>(std::stoll(type_value))
                 );
-            } else if (action == "add-item" || action == "update-item") {
+            } else if (action == "add-item") {
+                co_await repo.add_transaction_item(employee, transaction_id);
+                step = "review";
+                c.res().set("HX-Push-Url", "transactions?id=" + std::to_string(transaction_id) + "&step=review");
+            } else if (action == "update-item") {
+                const auto item_id         = std::stoll(std::string(request->get_or("item_id", "")));
+                const auto catalog_item_id = std::stoll(std::string(request->get_or("catalog_item_id", "")));
                 const auto weight_text     = std::string(request->get_or("weight_grams", ""));
                 const auto purity_text     = std::string(request->get_or("purity_percent", ""));
                 const auto condition_text  = std::string(request->get_or("condition", "0"));
-                const auto subtotal_text   = std::string(request->get_or("subtotal", ""));
                 const auto adjustment_text = std::string(request->get_or("adjustment", "0"));
                 const auto notes           = request->get_or("appraisal_notes", "");
-
-                if (subtotal_text.empty())
-                    throw std::invalid_argument("enter an estimated value");
 
                 double weight = 0.0;
                 if (!weight_text.empty()) {
@@ -222,39 +224,22 @@ int main() {
                 }
 
                 const auto condition  = condition_text.empty() ? 0LL : std::stoll(condition_text);
-                const auto subtotal   = std::stoll(subtotal_text);
                 const auto adjustment = adjustment_text.empty() ? 0LL : std::stoll(adjustment_text);
-                if (condition < 0 || condition > 4 || subtotal <= 0 || adjustment < 0)
-                    throw std::invalid_argument("enter valid condition, estimated value, and adjustment values");
+                if (condition < 0 || condition > 4 || adjustment < 0)
+                    throw std::invalid_argument("enter valid condition and adjustment values");
                 const auto weight_mg = static_cast<long long>(std::llround(weight * 1000.0));
 
-                if (action == "add-item") {
-                    const auto catalog_item_id = std::stoll(std::string(request->get_or("item_id", "")));
-                    co_await repo.add_transaction_item(
-                        employee,
-                        transaction_id,
-                        catalog_item_id,
-                        weight_mg,
-                        purity / 100.0,
-                        static_cast<ile::ItemCondition>(condition),
-                        adjustment,
-                        subtotal,
-                        notes
-                    );
-                } else {
-                    const auto item_id = std::stoll(std::string(request->get_or("item_id", "")));
-                    co_await repo.update_transaction_item(
-                        employee,
-                        transaction_id,
-                        item_id,
-                        weight_mg,
-                        purity / 100.0,
-                        static_cast<ile::ItemCondition>(condition),
-                        adjustment,
-                        subtotal,
-                        notes
-                    );
-                }
+                co_await repo.update_transaction_item(
+                    employee,
+                    transaction_id,
+                    item_id,
+                    catalog_item_id,
+                    weight_mg,
+                    purity / 100.0,
+                    static_cast<ile::ItemCondition>(condition),
+                    adjustment,
+                    notes
+                );
             } else if (action == "remove-item") {
                 const auto item_id = std::stoll(std::string(request->get_or("item_id", "")));
                 co_await repo.remove_transaction_item(employee, transaction_id, item_id);
@@ -430,7 +415,7 @@ int main() {
         image_file.clear();
 
         const auto raw_step = c.url.params().get_or("step", "review");
-        const auto step     = (raw_step == "add" || raw_step == "review" || raw_step == "payment" || raw_step == "customer")
+        const auto step     = (raw_step == "review" || raw_step == "payment" || raw_step == "customer")
                                   ? std::string(raw_step)
                                   : std::string("review");
 

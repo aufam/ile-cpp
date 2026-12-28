@@ -1,6 +1,7 @@
 module;
 
 #include <boost/asio.hpp>
+#include <cmath>
 
 module ile;
 import cpx;
@@ -583,6 +584,165 @@ auto ile::Repository::update_transaction_customer(
     co_return;
 }
 
+struct TodayItemPrice {
+    long long       item_id    = 0;
+    std::string     name;
+    std::string     variant;
+    ile::ItemType   type       = ile::ItemType::Gold;
+    ile::WeightUnit unit       = ile::WeightUnit::Gram;
+    long long       price_id   = 0;
+    long long       unit_price = 0;
+};
+
+static auto get_today_latest_price_list_id(ile::Repository::Connection &conn, long long branch_id) -> long long {
+    using Params                          = std::tuple<long long>;
+    using Row                             = std::tuple<long long>;
+    cpx::sql::Statement<Params, Row> stmt = {
+        R"sql(
+            SELECT id
+            FROM price_lists
+            WHERE branch_id = ?
+              AND effective_date = date('now', 'localtime')
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+        )sql",
+        {branch_id},
+    };
+    auto rows = conn(stmt);
+    if (rows.is_done())
+        throw std::invalid_argument("today's price list has not been set for this branch");
+    const auto [price_list_id] = rows.get();
+    rows.next();
+    return price_list_id;
+}
+
+static auto get_today_item_price(ile::Repository::Connection &conn, long long branch_id, long long item_id) -> TodayItemPrice {
+    const auto price_list_id = get_today_latest_price_list_id(conn, branch_id);
+    using Params             = std::tuple<long long, long long>;
+    using Row = std::tuple<long long, std::string_view, std::string_view, long long, long long, long long, long long>;
+    cpx::sql::Statement<Params, Row> stmt = {
+        R"sql(
+            SELECT i.id, i.name, i.variant, i.type, i.unit, p.id, p.price
+            FROM prices AS p
+            JOIN items AS i ON i.id = p.item_id
+            WHERE p.price_list_id = ?
+              AND i.id = ?
+        )sql",
+        {price_list_id, item_id},
+    };
+    auto rows = conn(stmt);
+    if (rows.is_done())
+        throw std::invalid_argument("today's price is not set for the selected item");
+    TodayItemPrice   result;
+    std::string_view name, variant;
+    long long        type = 0, unit = 0;
+    std::tie(result.item_id, name, variant, type, unit, result.price_id, result.unit_price) = rows.get();
+    result.name    = std::string(name);
+    result.variant = std::string(variant);
+    result.type    = static_cast<ile::ItemType>(type);
+    result.unit    = static_cast<ile::WeightUnit>(unit);
+    rows.next();
+    if (result.unit_price <= 0)
+        throw std::invalid_argument("today's price is not set for the selected item");
+    return result;
+}
+
+static auto get_today_default_item_price(ile::Repository::Connection &conn, long long branch_id) -> TodayItemPrice {
+    const auto price_list_id = get_today_latest_price_list_id(conn, branch_id);
+    using Params             = std::tuple<long long>;
+    using Row = std::tuple<long long, std::string_view, std::string_view, long long, long long, long long, long long>;
+    cpx::sql::Statement<Params, Row> stmt = {
+        R"sql(
+            SELECT i.id, i.name, i.variant, i.type, i.unit, p.id, p.price
+            FROM prices AS p
+            JOIN items AS i ON i.id = p.item_id
+            WHERE p.price_list_id = ?
+              AND p.price > 0
+            ORDER BY i.type, i.category, i.name, i.variant
+            LIMIT 1
+        )sql",
+        {price_list_id},
+    };
+    auto rows = conn(stmt);
+    if (rows.is_done())
+        throw std::invalid_argument("today's price list has no item prices set for this branch");
+    TodayItemPrice   result;
+    std::string_view name, variant;
+    long long        type = 0, unit = 0;
+    std::tie(result.item_id, name, variant, type, unit, result.price_id, result.unit_price) = rows.get();
+    result.name    = std::string(name);
+    result.variant = std::string(variant);
+    result.type    = static_cast<ile::ItemType>(type);
+    result.unit    = static_cast<ile::WeightUnit>(unit);
+    rows.next();
+    return result;
+}
+
+static auto calculate_item_subtotal(
+    ile::ItemType type, ile::WeightUnit unit, long long unit_price, long long weight_mg, double purity
+) -> long long {
+    if (unit_price <= 0 || weight_mg <= 0)
+        return 0;
+    const double weight_in_unit =
+        unit == ile::WeightUnit::Kilogram ? static_cast<double>(weight_mg) / 1000000.0
+                                          : static_cast<double>(weight_mg) / 1000.0;
+    const double factor = type == ile::ItemType::Gold ? weight_in_unit : (weight_in_unit * purity);
+    if (factor <= 0.0)
+        return 0;
+    return static_cast<long long>(std::llround(static_cast<double>(unit_price) * factor));
+}
+
+auto ile::Repository::add_transaction_item(const Employee &employee, long long transaction_id)
+    -> boost::asio::awaitable<long long> {
+    require_transaction_operator(employee);
+    auto [conn, release] = co_await writer.acquire();
+    cpx::defer _         = release;
+    conn.begin_transaction();
+    try {
+        const auto default_item = get_today_default_item_price(conn, employee.branch_id);
+        using Params =
+            std::tuple<long long, long long, long long, std::string_view, std::string_view, long long, long long>;
+        using Row                                    = std::tuple<long long>;
+        cpx::sql::Statement<Params, Row> insert_stmt = {
+            R"sql(
+                INSERT INTO transaction_items (
+                    transaction_id, item_id, price_id, name, variant, weight_mg, purity,
+                    condition, adjustment, subtotal, appraisal_notes
+                )
+                SELECT ?, ?, ?, ?, ?, 0, 0.0, 0, 0, 0, ''
+                WHERE EXISTS (
+                    SELECT 1 FROM transactions AS t
+                     WHERE t.id = ? AND t.branch_id = ? AND t.status IN (0, 1)
+                       AND t.payment_status = 0 AND t.paid_amount = 0
+                       AND date(t.transaction_date) = date('now', 'localtime')
+                )
+                RETURNING id
+            )sql",
+            {
+                transaction_id,
+                default_item.item_id,
+                default_item.price_id,
+                default_item.name,
+                default_item.variant,
+                transaction_id,
+                employee.branch_id,
+            },
+        };
+        auto rows = conn(insert_stmt);
+        if (rows.is_done())
+            throw std::invalid_argument("editable transaction not found");
+        const auto [item_row_id] = rows.get();
+        rows.next();
+        refresh_transaction_total(conn, transaction_id);
+        touch_transaction(conn, transaction_id, employee.nik);
+        conn.commit();
+        co_return item_row_id;
+    } catch (...) {
+        conn.cancel();
+        throw;
+    }
+}
+
 auto ile::Repository::add_transaction_item(
     const Employee  &employee,
     long long        transaction_id,
@@ -591,109 +751,171 @@ auto ile::Repository::add_transaction_item(
     double           purity,
     ItemCondition    condition,
     long long        adjustment,
-    long long        subtotal,
     std::string_view appraisal_notes
 ) -> boost::asio::awaitable<long long> {
     require_transaction_operator(employee);
-    if (weight_mg < 0 || subtotal <= 0 || adjustment < 0 || purity < 0 || purity > 1 || appraisal_notes.size() > 1000 ||
+    if (weight_mg < 0 || adjustment < 0 || purity < 0 || purity > 1 || appraisal_notes.size() > 1000 ||
         static_cast<long long>(condition) < 0 || static_cast<long long>(condition) > 4)
         throw std::invalid_argument("enter valid measurement results and value");
 
     auto [conn, release] = co_await writer.acquire();
     cpx::defer _         = release;
-    using Params         = std::
-        tuple<long long, long long, double, long long, long long, long long, std::string_view, long long, long long, long long>;
-    using Row                                    = std::tuple<long long>;
-    cpx::sql::Statement<Params, Row> insert_stmt = {
-        R"sql(
-            INSERT INTO transaction_items (
-                transaction_id, item_id, price_id, name, variant, weight_mg, purity,
-                condition, adjustment, subtotal, appraisal_notes
-            )
-            SELECT ?, item.id, NULL, item.name, item.variant, ?, ?, ?, ?, ?, ?
-            FROM items AS item
-            WHERE item.id = ?
-              AND EXISTS (
-                   SELECT 1 FROM transactions AS t
-                    WHERE t.id = ? AND t.branch_id = ? AND t.status IN (0, 1)
-                      AND t.payment_status = 0 AND t.paid_amount = 0
-                      AND date(t.transaction_date) = date('now', 'localtime')
-               )
-            RETURNING id
-        )sql",
-        {
-          transaction_id, weight_mg,
-          purity, static_cast<long long>(condition),
-          adjustment, subtotal,
-          appraisal_notes, item_id,
-          transaction_id, employee.branch_id,
-          },
-    };
-    auto rows = conn(insert_stmt);
-    if (rows.is_done())
-        throw std::invalid_argument("editable transaction or catalog item not found");
-    const auto [item_row_id] = rows.get();
-    rows.next();
-    refresh_transaction_total(conn, transaction_id);
-    touch_transaction(conn, transaction_id, employee.nik);
-    co_return item_row_id;
+    conn.begin_transaction();
+    try {
+        const auto priced   = get_today_item_price(conn, employee.branch_id, item_id);
+        const auto subtotal = calculate_item_subtotal(priced.type, priced.unit, priced.unit_price, weight_mg, purity);
+        using Params = std::tuple<
+            long long,
+            long long,
+            long long,
+            std::string_view,
+            std::string_view,
+            long long,
+            double,
+            long long,
+            long long,
+            long long,
+            std::string_view,
+            long long,
+            long long
+        >;
+        using Row                                    = std::tuple<long long>;
+        cpx::sql::Statement<Params, Row> insert_stmt = {
+            R"sql(
+                INSERT INTO transaction_items (
+                    transaction_id, item_id, price_id, name, variant, weight_mg, purity,
+                    condition, adjustment, subtotal, appraisal_notes
+                )
+                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                WHERE EXISTS (
+                    SELECT 1 FROM transactions AS t
+                     WHERE t.id = ? AND t.branch_id = ? AND t.status IN (0, 1)
+                       AND t.payment_status = 0 AND t.paid_amount = 0
+                       AND date(t.transaction_date) = date('now', 'localtime')
+                )
+                RETURNING id
+            )sql",
+            {
+                transaction_id,
+                priced.item_id,
+                priced.price_id,
+                priced.name,
+                priced.variant,
+                weight_mg,
+                purity,
+                static_cast<long long>(condition),
+                adjustment,
+                subtotal,
+                appraisal_notes,
+                transaction_id,
+                employee.branch_id,
+            },
+        };
+        auto rows = conn(insert_stmt);
+        if (rows.is_done())
+            throw std::invalid_argument("editable transaction or catalog item not found");
+        const auto [item_row_id] = rows.get();
+        rows.next();
+        refresh_transaction_total(conn, transaction_id);
+        touch_transaction(conn, transaction_id, employee.nik);
+        conn.commit();
+        co_return item_row_id;
+    } catch (...) {
+        conn.cancel();
+        throw;
+    }
 }
 
 auto ile::Repository::update_transaction_item(
     const Employee  &employee,
     long long        transaction_id,
     long long        transaction_item_id,
+    long long        item_id,
     long long        weight_mg,
     double           purity,
     ItemCondition    condition,
     long long        adjustment,
-    long long        subtotal,
     std::string_view appraisal_notes
 ) -> boost::asio::awaitable<void> {
     require_transaction_operator(employee);
-    if (weight_mg < 0 || subtotal <= 0 || adjustment < 0 || purity < 0 || purity > 1 || appraisal_notes.size() > 1000 ||
+    if (weight_mg < 0 || adjustment < 0 || purity < 0 || purity > 1 || appraisal_notes.size() > 1000 ||
         static_cast<long long>(condition) < 0 || static_cast<long long>(condition) > 4)
         throw std::invalid_argument("enter valid measurement results and value");
 
     auto [conn, release] = co_await writer.acquire();
     cpx::defer _         = release;
-    using Params         = std::
-        tuple<long long, double, long long, long long, long long, std::string_view, long long, long long, long long, long long>;
-    using Row                             = std::tuple<long long>;
-    cpx::sql::Statement<Params, Row> stmt = {
-        R"sql(
-            UPDATE transaction_items
-            SET weight_mg = ?,
-                purity = ?,
-                condition = ?,
-                adjustment = ?,
-                subtotal = ?,
-                appraisal_notes = ?
-            WHERE id = ? AND transaction_id = ?
-              AND EXISTS (
-                   SELECT 1 FROM transactions AS t
-                    WHERE t.id = ? AND t.branch_id = ? AND t.status IN (0, 1)
-                      AND t.payment_status = 0 AND t.paid_amount = 0
-                      AND date(t.transaction_date) = date('now', 'localtime')
-               )
-            RETURNING id
-        )sql",
-        {
-          weight_mg, purity,
-          static_cast<long long>(condition),
-          adjustment, subtotal,
-          appraisal_notes, transaction_item_id,
-          transaction_id, transaction_id,
-          employee.branch_id,
-          },
-    };
-    auto rows = conn(stmt);
-    if (rows.is_done())
-        throw std::invalid_argument("measurement item not found in an editable transaction");
-    rows.next();
-    refresh_transaction_total(conn, transaction_id);
-    touch_transaction(conn, transaction_id, employee.nik);
-    co_return;
+    conn.begin_transaction();
+    try {
+        const auto priced   = get_today_item_price(conn, employee.branch_id, item_id);
+        const auto subtotal = calculate_item_subtotal(priced.type, priced.unit, priced.unit_price, weight_mg, purity);
+        using Params = std::tuple<
+            long long,
+            long long,
+            std::string_view,
+            std::string_view,
+            long long,
+            double,
+            long long,
+            long long,
+            long long,
+            std::string_view,
+            long long,
+            long long,
+            long long,
+            long long
+        >;
+        using Row                             = std::tuple<long long>;
+        cpx::sql::Statement<Params, Row> stmt = {
+            R"sql(
+                UPDATE transaction_items
+                SET item_id = ?,
+                    price_id = ?,
+                    name = ?,
+                    variant = ?,
+                    weight_mg = ?,
+                    purity = ?,
+                    condition = ?,
+                    adjustment = ?,
+                    subtotal = ?,
+                    appraisal_notes = ?
+                WHERE id = ? AND transaction_id = ?
+                  AND EXISTS (
+                       SELECT 1 FROM transactions AS t
+                        WHERE t.id = ? AND t.branch_id = ? AND t.status IN (0, 1)
+                          AND t.payment_status = 0 AND t.paid_amount = 0
+                          AND date(t.transaction_date) = date('now', 'localtime')
+                   )
+                RETURNING id
+            )sql",
+            {
+                priced.item_id,
+                priced.price_id,
+                priced.name,
+                priced.variant,
+                weight_mg,
+                purity,
+                static_cast<long long>(condition),
+                adjustment,
+                subtotal,
+                appraisal_notes,
+                transaction_item_id,
+                transaction_id,
+                transaction_id,
+                employee.branch_id,
+            },
+        };
+        auto rows = conn(stmt);
+        if (rows.is_done())
+            throw std::invalid_argument("measurement item not found in an editable transaction");
+        rows.next();
+        refresh_transaction_total(conn, transaction_id);
+        touch_transaction(conn, transaction_id, employee.nik);
+        conn.commit();
+        co_return;
+    } catch (...) {
+        conn.cancel();
+        throw;
+    }
 }
 
 auto ile::Repository::remove_transaction_item(const Employee &employee, long long transaction_id, long long item_id)

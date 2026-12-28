@@ -145,9 +145,10 @@ int main() {
         auto &e    = c.get<ile::Employee>("employee");
         auto  b    = e.branch_id == 0 ? ile::Branch{} : co_await repo.get_branch(e.branch_id);
         if (!id.empty()) {
-            auto r  = co_await repo.get_transaction(e, std::stoi(id));
-            auto it = co_await repo.get_catalog_items();
-            co_await c.HTML(ile::html::TransactionDetail(e, b, r, it));
+            auto step = c.url.params().get_or("step", "customer");
+            auto r    = co_await repo.get_transaction(e, std::stoi(id));
+            auto it   = co_await repo.get_catalog_items();
+            co_await c.HTML(ile::html::TransactionDetail(e, b, r, it, step));
         } else if (mode == "create") {
             if (e.role != ile::Role::BranchStaff && e.role != ile::Role::BranchLeader)
                 throw std::invalid_argument("only branch staff and branch leaders can add customers");
@@ -175,6 +176,10 @@ int main() {
             const auto transaction_id = std::stoll(id_value);
             if (transaction_id <= 0)
                 throw std::invalid_argument("choose a valid transaction");
+            const auto raw_step = c.url.params().get_or("step", "customer");
+            const auto step     = (raw_step == "add" || raw_step == "review" || raw_step == "payment" || raw_step == "customer")
+                                      ? std::string(raw_step)
+                                      : std::string("customer");
 
             if (action == "update-customer") {
                 const auto type_value = std::string(request->get_or("type", ""));
@@ -189,24 +194,39 @@ int main() {
                     static_cast<ile::TransactionType>(std::stoll(type_value))
                 );
             } else if (action == "add-item" || action == "update-item") {
-                const auto  weight_text = std::string(request->get_or("weight_grams", ""));
-                const auto  purity_text = std::string(request->get_or("purity_percent", ""));
-                const auto  condition   = std::stoll(std::string(request->get_or("condition", "0")));
-                const auto  subtotal    = std::stoll(std::string(request->get_or("subtotal", "0")));
-                const auto  adjustment  = std::stoll(std::string(request->get_or("adjustment", "0")));
-                const auto  notes       = request->get_or("appraisal_notes", "");
-                std::size_t weight_used = 0;
-                std::size_t purity_used = 0;
-                const auto  weight      = std::stod(weight_text, &weight_used);
-                const auto  purity      = std::stod(purity_text, &purity_used);
-                if (weight_used != weight_text.size() || purity_used != purity_text.size() || !std::isfinite(weight) ||
-                    !std::isfinite(purity) || weight <= 0 ||
-                    weight > static_cast<double>(std::numeric_limits<long long>::max()) / 1000.0 || purity < 0.1 ||
-                    purity > 100.0 || condition < 0 || condition > 4)
-                    throw std::invalid_argument("enter valid weight, purity, and condition values");
+                const auto weight_text     = std::string(request->get_or("weight_grams", ""));
+                const auto purity_text     = std::string(request->get_or("purity_percent", ""));
+                const auto condition_text  = std::string(request->get_or("condition", "0"));
+                const auto subtotal_text   = std::string(request->get_or("subtotal", ""));
+                const auto adjustment_text = std::string(request->get_or("adjustment", "0"));
+                const auto notes           = request->get_or("appraisal_notes", "");
+
+                if (subtotal_text.empty())
+                    throw std::invalid_argument("enter an estimated value");
+
+                double weight = 0.0;
+                if (!weight_text.empty()) {
+                    std::size_t weight_used = 0;
+                    weight                  = std::stod(weight_text, &weight_used);
+                    if (weight_used != weight_text.size() || !std::isfinite(weight) || weight < 0 ||
+                        weight > static_cast<double>(std::numeric_limits<long long>::max()) / 1000.0)
+                        throw std::invalid_argument("enter a valid weight value");
+                }
+
+                double purity = 0.0;
+                if (!purity_text.empty()) {
+                    std::size_t purity_used = 0;
+                    purity                  = std::stod(purity_text, &purity_used);
+                    if (purity_used != purity_text.size() || !std::isfinite(purity) || purity < 0.0 || purity > 100.0)
+                        throw std::invalid_argument("enter a valid purity value");
+                }
+
+                const auto condition  = condition_text.empty() ? 0LL : std::stoll(condition_text);
+                const auto subtotal   = std::stoll(subtotal_text);
+                const auto adjustment = adjustment_text.empty() ? 0LL : std::stoll(adjustment_text);
+                if (condition < 0 || condition > 4 || subtotal <= 0 || adjustment < 0)
+                    throw std::invalid_argument("enter valid condition, estimated value, and adjustment values");
                 const auto weight_mg = static_cast<long long>(std::llround(weight * 1000.0));
-                if (weight_mg <= 0)
-                    throw std::invalid_argument("weight must be greater than zero");
 
                 if (action == "add-item") {
                     const auto catalog_item_id = std::stoll(std::string(request->get_or("item_id", "")));
@@ -259,12 +279,12 @@ int main() {
             }
 
             if (c.req().find("HX-Request") == c.req().end())
-                co_return co_await c.redirect("/transactions?id=" + std::to_string(transaction_id));
+                co_return co_await c.redirect("transactions?id=" + std::to_string(transaction_id) + "&step=" + step);
 
             const auto updated = co_await repo.get_transaction(employee, transaction_id);
             const auto branch  = employee.branch_id == 0 ? ile::Branch{} : co_await repo.get_branch(employee.branch_id);
             const auto catalog = co_await repo.get_catalog_items();
-            co_await c.HTML(ile::html::TransactionDetailPartial(employee, branch, updated, catalog));
+            co_await c.HTML(ile::html::TransactionDetailPartial(employee, branch, updated, catalog, step));
             co_return;
         }
 
@@ -273,14 +293,14 @@ int main() {
             if (type_value != "0" && type_value != "1")
                 throw std::invalid_argument("choose whether to buy from or sell to the customer");
 
-            co_await repo.create_transaction_draft(
+            auto id = co_await repo.create_transaction_draft(
                 employee,
                 request->get_or("customer_identifier", ""),
                 request->get_or("customer_name", ""),
                 request->get_or("customer_source", ""),
                 static_cast<ile::TransactionType>(std::stoll(type_value))
             );
-            co_await c.HTML(ile::html::Toast("Customer added. The appraisal draft is ready for the next step."));
+            c.res().set("HX-Redirect", "transactions?id=" + std::to_string(id));
             co_return;
         }
 
@@ -409,12 +429,17 @@ int main() {
         );
         image_file.clear();
 
+        const auto raw_step = c.url.params().get_or("step", "review");
+        const auto step     = (raw_step == "add" || raw_step == "review" || raw_step == "payment" || raw_step == "customer")
+                                  ? std::string(raw_step)
+                                  : std::string("review");
+
         if (c.req().find("HX-Request") == c.req().end())
-            co_return co_await c.redirect("/transactions?id=" + std::to_string(transaction_id));
+            co_return co_await c.redirect("../transactions?id=" + std::to_string(transaction_id) + "&step=" + step);
         const auto updated = co_await repo.get_transaction(employee, transaction_id);
         const auto branch  = employee.branch_id == 0 ? ile::Branch{} : co_await repo.get_branch(employee.branch_id);
         const auto catalog = co_await repo.get_catalog_items();
-        co_await c.HTML(ile::html::TransactionDetailPartial(employee, branch, updated, catalog));
+        co_await c.HTML(ile::html::TransactionDetailPartial(employee, branch, updated, catalog, step));
     });
 
     engine.GET("/attendance", session, [&](brb::Context &c) -> brb::awaitable<void> {

@@ -200,10 +200,7 @@ static auto select_transactions(
                  OR (? = 1 AND t.branch_id = ?)
                  OR (? IN (2, 3))
               )
-              AND (? = 0 OR (
-                    (t.payment_status = 2 OR t.status = 2 OR (t.total > 0 AND t.paid_amount >= t.total))
-                    OR (t.status = 1 AND t.current_step >= 4 AND t.payment_status = 0 AND t.paid_amount = 0)
-                  ))
+              AND (? = 0 OR t.status != 3)
               AND (? = 0 OR date(t.transaction_date) = date('now', 'localtime'))
               AND (? = '' OR date(t.transaction_date) >= date(?))
               AND (? = '' OR date(t.transaction_date) <= date(?))
@@ -598,7 +595,7 @@ auto ile::Repository::add_transaction_item(
     std::string_view appraisal_notes
 ) -> boost::asio::awaitable<long long> {
     require_transaction_operator(employee);
-    if (weight_mg <= 0 || subtotal <= 0 || adjustment < 0 || purity < 0 || purity > 1 || appraisal_notes.size() > 1000 ||
+    if (weight_mg < 0 || subtotal <= 0 || adjustment < 0 || purity < 0 || purity > 1 || appraisal_notes.size() > 1000 ||
         static_cast<long long>(condition) < 0 || static_cast<long long>(condition) > 4)
         throw std::invalid_argument("enter valid measurement results and value");
 
@@ -654,7 +651,7 @@ auto ile::Repository::update_transaction_item(
     std::string_view appraisal_notes
 ) -> boost::asio::awaitable<void> {
     require_transaction_operator(employee);
-    if (weight_mg <= 0 || subtotal <= 0 || adjustment < 0 || purity < 0 || purity > 1 || appraisal_notes.size() > 1000 ||
+    if (weight_mg < 0 || subtotal <= 0 || adjustment < 0 || purity < 0 || purity > 1 || appraisal_notes.size() > 1000 ||
         static_cast<long long>(condition) < 0 || static_cast<long long>(condition) > 4)
         throw std::invalid_argument("enter valid measurement results and value");
 
@@ -835,7 +832,7 @@ auto ile::Repository::record_transaction_payment(
             R"sql(
                 SELECT total, paid_amount
                 FROM transactions
-                WHERE id = ? AND branch_id = ? AND status = 1 AND current_step = 4
+                WHERE id = ? AND branch_id = ? AND status = 1
                   AND payment_status != 2
                   AND date(transaction_date) = date('now', 'localtime')
             )sql",
@@ -866,9 +863,10 @@ auto ile::Repository::record_transaction_payment(
                 SET paid_amount = paid_amount + ?,
                     payment_status = 2,
                     status = 2,
+                    current_step = 4,
                     updated_at = datetime('now', 'localtime'),
                     updated_by = (SELECT id FROM employees WHERE nik = ?)
-                WHERE id = ? AND branch_id = ? AND status = 1 AND current_step = 4
+                WHERE id = ? AND branch_id = ? AND status = 1
                   AND payment_status != 2
                   AND date(transaction_date) = date('now', 'localtime')
                 RETURNING id

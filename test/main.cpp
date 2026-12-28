@@ -153,13 +153,19 @@ static auto render_transaction_page(ile::Repository &repo, std::string_view page
         co_return true;
     }
 
-    if (page == "transaction-detail") {
+    if (page == "transaction-detail" || page == "transaction-detail-customer" || page == "transaction-detail-add" ||
+        page == "transaction-detail-review" || page == "transaction-detail-payment") {
         const auto transactions = co_await repo.get_transactions(employee);
         if (transactions.empty())
             co_return false;
         const auto transaction = co_await repo.get_transaction(employee, transactions.front().id);
         const auto catalog     = co_await repo.get_catalog_items();
-        fmt::println("{}", ile::html::TransactionDetail(employee, branch, transaction, catalog));
+        const std::string_view step =
+            page == "transaction-detail-add"       ? "add"
+            : page == "transaction-detail-review"  ? "review"
+            : page == "transaction-detail-payment" ? "payment"
+                                                   : "customer";
+        fmt::println("{}", ile::html::TransactionDetail(employee, branch, transaction, catalog, step));
         co_return true;
     }
 
@@ -368,7 +374,57 @@ static auto exercise_transaction_workflow(ile::Repository &repo) -> boost::asio:
     );
     auto draft  = co_await repo.get_transaction(employee, transaction_id);
     auto branch = co_await repo.get_branch(employee.branch_id);
-    fmt::println("{}", ile::html::TransactionDetail(employee, branch, draft, catalog));
+
+    // Default step should be customer details with clickable stepper links and no removed controls.
+    const auto customer_html = ile::html::TransactionDetail(employee, branch, draft, catalog);
+    if (customer_html.find("href=\"transactions?id=" + std::to_string(transaction_id) + "&step=customer\"") ==
+            std::string::npos ||
+        customer_html.find("href=\"transactions?id=" + std::to_string(transaction_id) + "&step=add\"") ==
+            std::string::npos ||
+        customer_html.find("href=\"transactions?id=" + std::to_string(transaction_id) + "&step=review\"") ==
+            std::string::npos ||
+        customer_html.find("href=\"transactions?id=" + std::to_string(transaction_id) + "&step=payment\"") ==
+            std::string::npos)
+        throw std::runtime_error("stepper does not contain clickable step links with relative URLs");
+    if (customer_html.find("transaction-customer-form") == std::string::npos ||
+        customer_html.find("transaction-upload-form") != std::string::npos ||
+        customer_html.find("Mark ready for presentation") != std::string::npos)
+        throw std::runtime_error("customer step rendered unexpected controls");
+    if (customer_html.find("href=\"presentation?id=" + std::to_string(transaction_id) + "\"") == std::string::npos)
+        throw std::runtime_error("draft transaction should allow opening presentation");
+
+    // Add step should contain only Catalog item and Estimated value.
+    const auto add_html = ile::html::TransactionDetail(employee, branch, draft, catalog, "add");
+    if (add_html.find("name=\"item_id\"") == std::string::npos || add_html.find("name=\"subtotal\"") == std::string::npos ||
+        add_html.find("name=\"weight_grams\"") != std::string::npos ||
+        add_html.find("name=\"purity_percent\"") != std::string::npos)
+        throw std::runtime_error("add step should only ask for catalog item and estimated value");
+
+    // Add an item with incomplete measurement (weight=0, purity=0).
+    const auto quick_item_id = co_await repo.add_transaction_item(
+        employee, transaction_id, catalog.front().id, 0, 0.0, ile::ItemCondition::Standard, 0, 150000, ""
+    );
+    auto quick_review = co_await repo.get_transaction(employee, transaction_id);
+    const auto quick_review_html = ile::html::TransactionDetail(employee, branch, quick_review, catalog, "review");
+    if (quick_review_html.find("transaction-upload-form") != std::string::npos ||
+        quick_review_html.find("Mark ready for presentation") != std::string::npos ||
+        quick_review_html.find("Foto perhiasan") == std::string::npos ||
+        quick_review_html.find("Foto hasil timbangan") == std::string::npos ||
+        quick_review_html.find("Foto hasil XRF") == std::string::npos ||
+        quick_review_html.find("transaction-photo-placeholder") == std::string::npos ||
+        quick_review_html.find("photo-upload-form") == std::string::npos ||
+        quick_review_html.find("transaction-item-edit-form") == std::string::npos)
+        throw std::runtime_error("review step is missing expected cards, SVG placeholders, upload forms, or editor");
+
+    // Presentation list should include incomplete transactions.
+    const auto presentable = co_await repo.get_presentable_transactions(employee);
+    if (std::none_of(presentable.begin(), presentable.end(), [&](const ile::TransactionListItem &item) {
+            return item.id == transaction_id;
+        }))
+        throw std::runtime_error("incomplete transaction should appear in presentable transactions");
+
+    // Remove the quick item and test full measurement + photo upload + payment without step gating.
+    co_await repo.remove_transaction_item(employee, transaction_id, quick_item_id);
 
     const auto item_id = co_await repo.add_transaction_item(
         employee,
@@ -401,27 +457,28 @@ static auto exercise_transaction_workflow(ile::Repository &repo) -> boost::asio:
         260000,
         "Measurement reviewed by another staff member"
     );
-    co_await repo.advance_transaction_to_review(employee, transaction_id);
     auto review = co_await repo.get_transaction(employee, transaction_id);
-    if (review.current_step != 3 || review.items.empty() || review.items.front().xrf_photo.empty())
+    if (review.items.empty() || review.items.front().xrf_photo.empty())
         throw std::runtime_error("transaction review data did not persist");
-    fmt::println("{}", ile::html::TransactionDetail(employee, branch, review, catalog));
 
-    co_await repo.return_transaction_to_measurements(employee, transaction_id);
-    co_await repo.advance_transaction_to_review(employee, transaction_id);
-    co_await repo.submit_transaction(employee, transaction_id);
-    auto submitted = co_await repo.get_transaction(employee, transaction_id);
-    fmt::println("{}", ile::html::TransactionDetail(employee, branch, submitted, catalog));
+    // Payment should work directly from the Payment step without marking ready/confirming first.
+    const auto payment_html = ile::html::TransactionDetail(employee, branch, review, catalog, "payment");
+    if (payment_html.find("transaction-payment-form") == std::string::npos)
+        throw std::runtime_error("payment step should expose payment form for unpaid transaction with items");
     co_await repo.record_transaction_payment(employee, transaction_id, ile::PaymentMethod::Cash, review.total);
 
     const auto completed = co_await repo.get_transaction(employee, transaction_id);
     if (completed.status != ile::TransactionStatus::Completed)
         throw std::runtime_error("transaction workflow did not complete");
-    const auto completed_html = ile::html::TransactionDetail(employee, branch, completed, catalog);
-    if (completed_html.find("transaction-customer-form") != std::string::npos ||
-        completed_html.find("transaction-item-edit-form") != std::string::npos ||
-        completed_html.find("transaction-payment-form") != std::string::npos)
-        throw std::runtime_error("completed transaction detail still exposes editing or payment controls");
+    for (std::string_view step : {"customer", "add", "review", "payment"}) {
+        const auto completed_html = ile::html::TransactionDetail(employee, branch, completed, catalog, step);
+        if (completed_html.find("transaction-customer-form") != std::string::npos ||
+            completed_html.find("transaction-item-edit-form") != std::string::npos ||
+            completed_html.find("transaction-add-form") != std::string::npos ||
+            completed_html.find("photo-upload-form") != std::string::npos ||
+            completed_html.find("transaction-payment-form") != std::string::npos)
+            throw std::runtime_error("completed transaction detail still exposes editing or payment controls");
+    }
 
     const auto history = co_await repo.get_transactions(employee);
     const auto entry   = std::find_if(history.begin(), history.end(), [&](const ile::TransactionListItem &item) {
@@ -467,7 +524,8 @@ int main(int argc, char **argv) {
     if (argc != 2) {
         std::fprintf(
             stderr,
-            "Usage: test dashboard-{staff|leader|management|hr} | transactions | transaction-detail | presentation | "
+            "Usage: test dashboard-{staff|leader|management|hr} | transactions | "
+            "transaction-detail[-{customer|add|review|payment}] | presentation | "
             "customer-presentation | add-customer | transactions-filter | transactions-hr | "
             "transactions-management | "
             "employees-{management|hr|head-office} | employees-smoke | "

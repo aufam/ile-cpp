@@ -99,8 +99,14 @@ export namespace ile::html {
     );
     std::string TransactionHistoryPartial(const Employee &, const std::vector<TransactionListItem> &);
     std::string TransactionDetail(const Employee &, const Branch &, const TransactionRecord &, const std::vector<CatalogItem> &);
+    std::string TransactionDetail(
+        const Employee &, const Branch &, const TransactionRecord &, const std::vector<CatalogItem> &, std::string_view step
+    );
     std::string TransactionDetailPartial(
         const Employee &, const Branch &, const TransactionRecord &, const std::vector<CatalogItem> &
+    );
+    std::string TransactionDetailPartial(
+        const Employee &, const Branch &, const TransactionRecord &, const std::vector<CatalogItem> &, std::string_view step
     );
 } // namespace ile::html
 

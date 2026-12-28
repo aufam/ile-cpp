@@ -297,7 +297,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 .step {
   display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: var(--radius);
   font-weight: 650; font-size: 13px; color: var(--ink-500); white-space: nowrap; flex: 1; justify-content: center;
+  text-decoration: none; cursor: pointer; transition: background .15s ease, color .15s ease;
 }
+.step:hover { background: #f1f5f9; color: var(--ink-900); }
 .step .idx {
   width: 26px; height: 26px; border-radius: 50%; background: #eef2f6;
   display: inline-flex; align-items: center; justify-content: center; font-size: 12px; flex: none;
@@ -907,15 +909,26 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 .transaction-list-head { justify-content: space-between; }
 .transaction-table-wrap { margin-top: 0; }
 .transaction-stage-grid { grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr); align-items: start; }
-.transaction-edit-details { margin: 0 0 17px; }
+.transaction-overview-card { margin-bottom: 16px; }
+.transaction-step-card { max-width: 760px; }
+.transaction-step-actions { display: flex; gap: 10px; justify-content: flex-start; margin-top: 14px; grid-column: 1 / -1; }
+.transaction-customer-summary { margin-top: 16px; }
+.transaction-add-form { margin-top: 16px; }
+.transaction-add-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.transaction-added-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 16px; padding: 12px 14px; border: 1px solid #dbeafe;
+  border-radius: 10px; background: var(--blue-050); color: var(--blue-700); font-size: 13px; font-weight: 600;
+}
+.transaction-edit-details { margin: 14px 0 0; }
 .transaction-edit-details > summary {
   color: var(--blue-700); font-size: 12px; font-weight: 750; cursor: pointer;
   padding: 5px 0;
 }
 .transaction-edit-details[open] > summary { margin-bottom: 10px; }
-.transaction-measurement-list { display: flex; flex-direction: column; gap: 12px; margin: 16px 0; }
+.transaction-measurement-list { display: flex; flex-direction: column; gap: 14px; margin: 16px 0 0; }
 .transaction-measurement-card {
-  padding: 15px; border: 1px solid var(--line); border-radius: 13px; background: #fff;
+  padding: 16px; border: 1px solid var(--line); border-radius: 13px; background: #fff;
 }
 .transaction-measurement-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .transaction-measurement-top h3 { font-size: 15px; }
@@ -923,7 +936,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 .transaction-measurement-top .muted,
 .transaction-measurement-top p { color: var(--ink-500); font-size: 11px; margin-top: 3px; }
 .transaction-measurement-facts {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 13px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 13px;
 }
 .transaction-measurement-facts > div {
   display: flex; flex-direction: column; gap: 4px; padding: 9px 10px;
@@ -931,20 +944,25 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
 }
 .transaction-measurement-facts small { color: var(--ink-500); font-size: 10px; }
 .transaction-measurement-facts strong { font-size: 12px; }
+.transaction-appraisal-note { margin-top: 10px; color: var(--ink-700); font-size: 12px; }
 .transaction-photo-empty { margin-top: 10px; color: var(--ink-500); font-size: 11px; }
-.transaction-photos { margin-top: 12px; }
+.transaction-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; gap: 12px; }
 .transaction-photo {
-  overflow: hidden; border: 1px solid var(--line); border-radius: 11px; background: #f7f9fb;
+  display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 11px; background: #f7f9fb;
 }
-.transaction-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-.transaction-photo p { padding: 7px 9px; color: var(--ink-700); font-size: 10px; }
-.transaction-upload-form { display: flex; flex-direction: column; gap: 12px; margin-top: 15px; }
-.transaction-upload-form .field input[type="file"] { padding: 8px; min-height: 42px; }
-.transaction-photo-list { margin-top: 17px; }
-.transaction-continue { justify-content: flex-end; margin-top: 18px; }
-.transaction-review > .detail-summary { margin-top: 16px; }
-.transaction-review > .form-actions { justify-content: space-between; margin-top: 18px; }
+.transaction-photo-media { width: 100%; aspect-ratio: 4 / 3; overflow: hidden; background: #f1f5f9; }
+.transaction-photo img,
+.transaction-photo-placeholder { display: block; width: 100%; height: 100%; object-fit: cover; }
+.transaction-photo p { padding: 8px 10px 6px; color: var(--ink-700); font-size: 11px; font-weight: 600; }
+.photo-upload-form { padding: 0 10px 10px; margin: 0; }
+.photo-upload-btn { width: 100%; justify-content: center; cursor: pointer; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
 .transaction-payment-panel { max-width: 760px; }
+.transaction-payment-panel > .detail-summary { margin-top: 16px; }
 .transaction-payment-form { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .transaction-complete-panel { max-width: 620px; text-align: center; }
 .transaction-complete-panel .success-hero { padding: 18px 10px 10px; }
@@ -1374,7 +1392,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width
   .sync-hero > .pill { align-self: center; }
   .topbar { padding: 10px 12px 10px 70px; }
   .topbar .sub { display: none; }
-  .transaction-measurement-facts { grid-template-columns: 1fr; }
+  .transaction-measurement-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .transaction-photos { grid-template-columns: 1fr; }
+  .transaction-added-summary { flex-direction: column; align-items: flex-start; }
   .customer-presentation { padding: 0 12px; }
   .customer-pres-total { align-items: flex-start; flex-direction: column; padding: 17px; }
   .customer-measurement-heading { flex-direction: column; }
